@@ -25,9 +25,11 @@ WEBCAM_HEIGHT = 480
 ROBOT_WIDTH = 640
 ROBOT_HEIGHT = 480
 
+
 # MediaPipe pose landmark indices (cvzone uses same indices)
 class PoseLandmark:
     """MediaPipe pose landmark indices."""
+
     NOSE = 0
     LEFT_EYE = 2
     RIGHT_EYE = 5
@@ -64,11 +66,11 @@ class PoseTracker:
 
         # Initialize cvzone PoseDetector with optimized settings
         self.detector = PoseDetector(
-            staticMode=False,          # Dynamic tracking for video
-            modelComplexity=1,         # 0=lightweight, 1=balanced, 2=heavy
-            smoothLandmarks=True,      # Smooth landmarks over time
-            detectionCon=0.5,          # Minimum detection confidence
-            trackCon=0.5               # Minimum tracking confidence
+            staticMode=False,  # Dynamic tracking for video
+            modelComplexity=1,  # 0=lightweight, 1=balanced, 2=heavy
+            smoothLandmarks=True,  # Smooth landmarks over time
+            detectionCon=0.5,  # Minimum detection confidence
+            trackCon=0.5,  # Minimum tracking confidence
         )
 
         self.landmarks = None
@@ -266,6 +268,9 @@ def main():
     print("\nStand in front of your camera and move!")
     print("=" * 60)
 
+    tracker = None
+    renderer = None
+
     try:
         # Initialize components
         tracker = PoseTracker()
@@ -311,9 +316,11 @@ def main():
         print(f"\nError: {error}")
         return 1
     finally:
-        # Clean up resources
-        tracker.release()
-        renderer.quit()
+        # Clean up resources if they were created
+        if tracker is not None:
+            tracker.release()
+        if renderer is not None:
+            renderer.quit()
         cv2.destroyAllWindows()
         print("Goodbye!")
 
