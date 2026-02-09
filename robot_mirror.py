@@ -89,7 +89,7 @@ class PoseTracker:
 
         # Detect pose using cvzone
         frame = self.detector.findPose(frame, draw=True)
-        lm_list, bbox_info = self.detector.findPosition(frame, draw=False)
+        lm_list, _ = self.detector.findPosition(frame, draw=False)
 
         # Store landmarks if detected
         if lm_list:
