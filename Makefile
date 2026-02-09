@@ -111,6 +111,7 @@ info: ## Show project information
 	@echo "$(BLUE)Robot Mirror - Project Information$(NC)"
 	@echo "===================================="
 	@echo "Main script:    $(MAIN_SCRIPT)"
+	@echo "Web server:     web_server.py"
 	@echo "Python:         $(shell $(PYTHON) --version 2>&1)"
 	@echo "Virtual env:    $(VENV)"
 	@if [ -d "$(VENV)" ]; then \
@@ -120,6 +121,14 @@ info: ## Show project information
 		echo "Venv status:    $(YELLOW)Not created (run 'make install')$(NC)"; \
 	fi
 	@echo ""
+
+network-ip: ## Show network IP address for accessing web server
+	@echo "$(BLUE)Network Access Information$(NC)"
+	@echo "============================"
+	@echo "Local access:   http://localhost:5000"
+	@echo "Network access: http://$$(hostname -I | awk '{print $$1}'):5000"
+	@echo ""
+	@echo "$(YELLOW)Share the network URL with other devices on your network$(NC)"
 
 deps: check-venv ## List installed dependencies
 	@echo "$(BLUE)Installed Python packages:$(NC)"
