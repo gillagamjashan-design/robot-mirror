@@ -3,6 +3,10 @@
 opencv-python>=4.8.0
 cvzone>=1.6.1  # Simplified pose detection wrapper for MediaPipe
 
+# Web framework
+flask>=3.0.0
+flask-cors>=4.0.0
+
 # Graphics and rendering
 pygame>=2.5.0
 
