@@ -5,7 +5,7 @@ Uses MediaPipe for pose detection and Pygame for rendering a robot that copies y
 """
 
 import sys
-from typing import Optional, Tuple
+from typing import Tuple
 
 import cv2
 import mediapipe as mp
@@ -96,13 +96,6 @@ class PoseTracker:
 class RobotRenderer:
     """Handles rendering of the robot figure that mirrors the detected pose."""
 
-    # Define body part connections as class constant
-    # Each connection is (start_joint, end_joint, color, thickness)
-    BODY_CONNECTIONS = None  # Will be initialized after mp_pose is available
-
-    # Joint indices for drawing circles
-    JOINT_INDICES = None  # Will be initialized after mp_pose is available
-
     def __init__(self, width: int, height: int):
         """
         Initialize Pygame window for robot rendering.
@@ -119,14 +112,9 @@ class RobotRenderer:
         self.clock = pygame.time.Clock()
         self.font = pygame.font.Font(None, 36)
 
-        # Initialize class constants if not already done
-        if RobotRenderer.BODY_CONNECTIONS is None:
-            RobotRenderer._initialize_constants()
-
-    @staticmethod
-    def _initialize_constants():
-        """Initialize class constants for body connections and joints."""
-        RobotRenderer.BODY_CONNECTIONS = [
+        # Initialize body part connections
+        # Each connection is (start_joint, end_joint, color, thickness)
+        self.body_connections = [
             # Head and neck
             (mp_pose.PoseLandmark.NOSE, mp_pose.PoseLandmark.LEFT_EYE, ORANGE, 4),
             (mp_pose.PoseLandmark.NOSE, mp_pose.PoseLandmark.RIGHT_EYE, ORANGE, 4),
@@ -151,7 +139,8 @@ class RobotRenderer:
             (mp_pose.PoseLandmark.RIGHT_KNEE, mp_pose.PoseLandmark.RIGHT_ANKLE, RED, 5),
         ]
 
-        RobotRenderer.JOINT_INDICES = [
+        # Joint indices for drawing circles
+        self.joint_indices = [
             mp_pose.PoseLandmark.NOSE,
             mp_pose.PoseLandmark.LEFT_SHOULDER,
             mp_pose.PoseLandmark.RIGHT_SHOULDER,
@@ -212,7 +201,7 @@ class RobotRenderer:
 
     def _draw_connections(self, landmarks):
         """Draw limb connections between joints."""
-        for start_idx, end_idx, color, thickness in self.BODY_CONNECTIONS:
+        for start_idx, end_idx, color, thickness in self.body_connections:
             start_landmark = landmarks[start_idx.value]
             end_landmark = landmarks[end_idx.value]
 
@@ -224,7 +213,7 @@ class RobotRenderer:
 
     def _draw_joints(self, landmarks):
         """Draw circles at joint positions."""
-        for joint_idx in self.JOINT_INDICES:
+        for joint_idx in self.joint_indices:
             landmark = landmarks[joint_idx.value]
             if landmark.visibility > 0.5:
                 pos = self.get_joint_position(landmark, flip_x=True)
