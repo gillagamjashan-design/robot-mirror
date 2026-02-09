@@ -1,19 +1,15 @@
 #!/usr/bin/env python3
 """
 Robot Mirror - Real-time body movement tracking and robot mirroring
-Uses MediaPipe for pose detection and Pygame for rendering a robot that copies your movements.
+Uses cvzone (MediaPipe wrapper) for pose detection and Pygame for rendering a robot.
 """
 
 import sys
 from typing import Tuple
 
 import cv2
-import mediapipe as mp
 import pygame
-
-# Initialize MediaPipe Pose
-mp_pose = mp.solutions.pose
-mp_drawing = mp.solutions.drawing_utils
+from cvzone.PoseModule import PoseDetector
 
 # Color constants (RGB format for Pygame)
 WHITE = (255, 255, 255)
@@ -29,12 +25,33 @@ WEBCAM_HEIGHT = 480
 ROBOT_WIDTH = 640
 ROBOT_HEIGHT = 480
 
+# MediaPipe pose landmark indices (cvzone uses same indices)
+class PoseLandmark:
+    """MediaPipe pose landmark indices."""
+    NOSE = 0
+    LEFT_EYE = 2
+    RIGHT_EYE = 5
+    LEFT_EAR = 7
+    RIGHT_EAR = 8
+    LEFT_SHOULDER = 11
+    RIGHT_SHOULDER = 12
+    LEFT_ELBOW = 13
+    RIGHT_ELBOW = 14
+    LEFT_WRIST = 15
+    RIGHT_WRIST = 16
+    LEFT_HIP = 23
+    RIGHT_HIP = 24
+    LEFT_KNEE = 25
+    RIGHT_KNEE = 26
+    LEFT_ANKLE = 27
+    RIGHT_ANKLE = 28
+
 
 class PoseTracker:
-    """Handles webcam input and pose detection using MediaPipe."""
+    """Handles webcam input and pose detection using cvzone."""
 
     def __init__(self):
-        """Initialize the webcam and MediaPipe pose detector."""
+        """Initialize the webcam and cvzone pose detector."""
         # Open webcam (0 is usually the default camera)
         self.cap = cv2.VideoCapture(0)
         self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, WEBCAM_WIDTH)
@@ -45,11 +62,13 @@ class PoseTracker:
                 "Could not open webcam. Please check your camera connection."
             )
 
-        # Initialize MediaPipe Pose with optimized settings
-        self.pose = mp_pose.Pose(
-            min_detection_confidence=0.5,  # Minimum confidence for detection
-            min_tracking_confidence=0.5,  # Minimum confidence for tracking
-            model_complexity=1,  # 0=lightweight, 1=balanced, 2=heavy
+        # Initialize cvzone PoseDetector with optimized settings
+        self.detector = PoseDetector(
+            staticMode=False,          # Dynamic tracking for video
+            modelComplexity=1,         # 0=lightweight, 1=balanced, 2=heavy
+            smoothLandmarks=True,      # Smooth landmarks over time
+            detectionCon=0.5,          # Minimum detection confidence
+            trackCon=0.5               # Minimum tracking confidence
         )
 
         self.landmarks = None
@@ -59,7 +78,7 @@ class PoseTracker:
         Capture a frame from webcam and detect pose landmarks.
 
         Returns:
-            Tuple of (frame, pose_landmarks) or (None, None) if capture fails
+            Tuple of (frame, landmarks_list) or (None, None) if capture fails
         """
         success, frame = self.cap.read()
         if not success:
@@ -68,29 +87,20 @@ class PoseTracker:
         # Flip frame horizontally for mirror effect
         frame = cv2.flip(frame, 1)
 
-        # Convert BGR (OpenCV) to RGB (MediaPipe)
-        rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        # Detect pose using cvzone
+        frame = self.detector.findPose(frame, draw=True)
+        lm_list, bbox_info = self.detector.findPosition(frame, draw=False)
 
-        # Process frame to detect pose
-        results = self.pose.process(rgb_frame)
+        # Store landmarks if detected
+        if lm_list:
+            self.landmarks = lm_list
+            return frame, lm_list
 
-        # Draw pose landmarks on the webcam frame
-        if results.pose_landmarks:
-            mp_drawing.draw_landmarks(
-                frame,
-                results.pose_landmarks,
-                mp_pose.POSE_CONNECTIONS,
-                mp_drawing.DrawingSpec(color=(0, 255, 0), thickness=2, circle_radius=2),
-                mp_drawing.DrawingSpec(color=(0, 0, 255), thickness=2),
-            )
-            self.landmarks = results.pose_landmarks
-
-        return frame, results.pose_landmarks
+        return frame, None
 
     def release(self):
-        """Release webcam and MediaPipe resources."""
+        """Release webcam resources."""
         self.cap.release()
-        self.pose.close()
 
 
 class RobotRenderer:
@@ -116,97 +126,108 @@ class RobotRenderer:
         # Each connection is (start_joint, end_joint, color, thickness)
         self.body_connections = [
             # Head and neck
-            (mp_pose.PoseLandmark.NOSE, mp_pose.PoseLandmark.LEFT_EYE, ORANGE, 4),
-            (mp_pose.PoseLandmark.NOSE, mp_pose.PoseLandmark.RIGHT_EYE, ORANGE, 4),
-            (mp_pose.PoseLandmark.LEFT_EYE, mp_pose.PoseLandmark.LEFT_EAR, ORANGE, 4),
-            (mp_pose.PoseLandmark.RIGHT_EYE, mp_pose.PoseLandmark.RIGHT_EAR, ORANGE, 4),
+            (PoseLandmark.NOSE, PoseLandmark.LEFT_EYE, ORANGE, 4),
+            (PoseLandmark.NOSE, PoseLandmark.RIGHT_EYE, ORANGE, 4),
+            (PoseLandmark.LEFT_EYE, PoseLandmark.LEFT_EAR, ORANGE, 4),
+            (PoseLandmark.RIGHT_EYE, PoseLandmark.RIGHT_EAR, ORANGE, 4),
             # Torso
-            (mp_pose.PoseLandmark.LEFT_SHOULDER, mp_pose.PoseLandmark.RIGHT_SHOULDER, BLUE, 8),
-            (mp_pose.PoseLandmark.LEFT_SHOULDER, mp_pose.PoseLandmark.LEFT_HIP, BLUE, 6),
-            (mp_pose.PoseLandmark.RIGHT_SHOULDER, mp_pose.PoseLandmark.RIGHT_HIP, BLUE, 6),
-            (mp_pose.PoseLandmark.LEFT_HIP, mp_pose.PoseLandmark.RIGHT_HIP, BLUE, 8),
+            (PoseLandmark.LEFT_SHOULDER, PoseLandmark.RIGHT_SHOULDER, BLUE, 8),
+            (PoseLandmark.LEFT_SHOULDER, PoseLandmark.LEFT_HIP, BLUE, 6),
+            (PoseLandmark.RIGHT_SHOULDER, PoseLandmark.RIGHT_HIP, BLUE, 6),
+            (PoseLandmark.LEFT_HIP, PoseLandmark.RIGHT_HIP, BLUE, 8),
             # Left arm
-            (mp_pose.PoseLandmark.LEFT_SHOULDER, mp_pose.PoseLandmark.LEFT_ELBOW, GREEN, 5),
-            (mp_pose.PoseLandmark.LEFT_ELBOW, mp_pose.PoseLandmark.LEFT_WRIST, GREEN, 5),
+            (PoseLandmark.LEFT_SHOULDER, PoseLandmark.LEFT_ELBOW, GREEN, 5),
+            (PoseLandmark.LEFT_ELBOW, PoseLandmark.LEFT_WRIST, GREEN, 5),
             # Right arm
-            (mp_pose.PoseLandmark.RIGHT_SHOULDER, mp_pose.PoseLandmark.RIGHT_ELBOW, GREEN, 5),
-            (mp_pose.PoseLandmark.RIGHT_ELBOW, mp_pose.PoseLandmark.RIGHT_WRIST, GREEN, 5),
+            (PoseLandmark.RIGHT_SHOULDER, PoseLandmark.RIGHT_ELBOW, GREEN, 5),
+            (PoseLandmark.RIGHT_ELBOW, PoseLandmark.RIGHT_WRIST, GREEN, 5),
             # Left leg
-            (mp_pose.PoseLandmark.LEFT_HIP, mp_pose.PoseLandmark.LEFT_KNEE, RED, 5),
-            (mp_pose.PoseLandmark.LEFT_KNEE, mp_pose.PoseLandmark.LEFT_ANKLE, RED, 5),
+            (PoseLandmark.LEFT_HIP, PoseLandmark.LEFT_KNEE, RED, 5),
+            (PoseLandmark.LEFT_KNEE, PoseLandmark.LEFT_ANKLE, RED, 5),
             # Right leg
-            (mp_pose.PoseLandmark.RIGHT_HIP, mp_pose.PoseLandmark.RIGHT_KNEE, RED, 5),
-            (mp_pose.PoseLandmark.RIGHT_KNEE, mp_pose.PoseLandmark.RIGHT_ANKLE, RED, 5),
+            (PoseLandmark.RIGHT_HIP, PoseLandmark.RIGHT_KNEE, RED, 5),
+            (PoseLandmark.RIGHT_KNEE, PoseLandmark.RIGHT_ANKLE, RED, 5),
         ]
 
         # Joint indices for drawing circles
         self.joint_indices = [
-            mp_pose.PoseLandmark.NOSE,
-            mp_pose.PoseLandmark.LEFT_SHOULDER,
-            mp_pose.PoseLandmark.RIGHT_SHOULDER,
-            mp_pose.PoseLandmark.LEFT_ELBOW,
-            mp_pose.PoseLandmark.RIGHT_ELBOW,
-            mp_pose.PoseLandmark.LEFT_WRIST,
-            mp_pose.PoseLandmark.RIGHT_WRIST,
-            mp_pose.PoseLandmark.LEFT_HIP,
-            mp_pose.PoseLandmark.RIGHT_HIP,
-            mp_pose.PoseLandmark.LEFT_KNEE,
-            mp_pose.PoseLandmark.RIGHT_KNEE,
-            mp_pose.PoseLandmark.LEFT_ANKLE,
-            mp_pose.PoseLandmark.RIGHT_ANKLE,
+            PoseLandmark.NOSE,
+            PoseLandmark.LEFT_SHOULDER,
+            PoseLandmark.RIGHT_SHOULDER,
+            PoseLandmark.LEFT_ELBOW,
+            PoseLandmark.RIGHT_ELBOW,
+            PoseLandmark.LEFT_WRIST,
+            PoseLandmark.RIGHT_WRIST,
+            PoseLandmark.LEFT_HIP,
+            PoseLandmark.RIGHT_HIP,
+            PoseLandmark.LEFT_KNEE,
+            PoseLandmark.RIGHT_KNEE,
+            PoseLandmark.LEFT_ANKLE,
+            PoseLandmark.RIGHT_ANKLE,
         ]
 
     def get_joint_position(self, landmark, flip_x: bool = False) -> Tuple[int, int]:
         """
-        Convert MediaPipe normalized coordinates to screen coordinates.
+        Convert cvzone landmark coordinates to screen coordinates.
 
         Args:
-            landmark: MediaPipe landmark with x, y coordinates (0-1 range)
+            landmark: cvzone landmark list [id, x, y, z] or [x, y, z]
             flip_x: Whether to flip horizontally (for mirror effect)
 
         Returns:
             Tuple of (x, y) screen coordinates
         """
-        if flip_x:
-            x = int((1 - landmark.x) * self.width)
+        # cvzone landmarks are in format: [id, x, y, z] or just [x, y, z]
+        if len(landmark) == 4:
+            # Format: [id, x, y, z]
+            x_coord, y_coord = landmark[1], landmark[2]
         else:
-            x = int(landmark.x * self.width)
-        y = int(landmark.y * self.height)
+            # Format: [x, y, z]
+            x_coord, y_coord = landmark[0], landmark[1]
+
+        # Normalize coordinates (cvzone gives pixel coords)
+        x_norm = x_coord / WEBCAM_WIDTH
+        y_norm = y_coord / WEBCAM_HEIGHT
+
+        if flip_x:
+            x = int((1 - x_norm) * self.width)
+        else:
+            x = int(x_norm * self.width)
+        y = int(y_norm * self.height)
         return (x, y)
 
-    def draw_robot(self, pose_landmarks):
+    def draw_robot(self, landmarks):
         """
         Draw a stick-figure robot based on detected pose landmarks.
 
         Args:
-            pose_landmarks: MediaPipe pose landmarks object
+            landmarks: cvzone landmarks list (list of [id, x, y, z])
         """
         # Clear screen with black background
         self.screen.fill(BLACK)
 
-        if pose_landmarks is None:
+        if landmarks is None or len(landmarks) == 0:
             # Show message if no pose detected
             text = self.font.render("Stand in front of camera", True, WHITE)
             text_rect = text.get_rect(center=(self.width // 2, self.height // 2))
             self.screen.blit(text, text_rect)
             return
 
-        landmarks = pose_landmarks.landmark
-
-        # Draw all connections (limbs) using class constants
+        # Draw all connections (limbs)
         self._draw_connections(landmarks)
 
-        # Draw joints as circles using class constants
+        # Draw joints as circles
         self._draw_joints(landmarks)
 
     def _draw_connections(self, landmarks):
         """Draw limb connections between joints."""
         for start_idx, end_idx, color, thickness in self.body_connections:
-            start_landmark = landmarks[start_idx.value]
-            end_landmark = landmarks[end_idx.value]
+            # Check if landmarks exist
+            if start_idx < len(landmarks) and end_idx < len(landmarks):
+                start_landmark = landmarks[start_idx]
+                end_landmark = landmarks[end_idx]
 
-            # Only draw if both landmarks are visible
-            if start_landmark.visibility > 0.5 and end_landmark.visibility > 0.5:
+                # Draw the connection
                 start_pos = self.get_joint_position(start_landmark, flip_x=True)
                 end_pos = self.get_joint_position(end_landmark, flip_x=True)
                 pygame.draw.line(self.screen, color, start_pos, end_pos, thickness)
@@ -214,8 +235,8 @@ class RobotRenderer:
     def _draw_joints(self, landmarks):
         """Draw circles at joint positions."""
         for joint_idx in self.joint_indices:
-            landmark = landmarks[joint_idx.value]
-            if landmark.visibility > 0.5:
+            if joint_idx < len(landmarks):
+                landmark = landmarks[joint_idx]
                 pos = self.get_joint_position(landmark, flip_x=True)
                 pygame.draw.circle(self.screen, WHITE, pos, 8)
                 pygame.draw.circle(self.screen, ORANGE, pos, 6)
@@ -265,14 +286,14 @@ def main():
                         running = False
 
             # Get webcam frame and detect pose
-            frame, pose_landmarks = tracker.get_frame_and_pose()
+            frame, landmarks = tracker.get_frame_and_pose()
 
             if frame is None:
                 print("Failed to capture frame from webcam")
                 break
 
             # Draw robot mirroring the pose
-            renderer.draw_robot(pose_landmarks)
+            renderer.draw_robot(landmarks)
             renderer.update_display()
 
             # Show webcam feed in OpenCV window
