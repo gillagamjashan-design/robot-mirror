@@ -80,6 +80,36 @@ http://localhost:5000
 4. Click "Process & Generate Robot"
 5. Watch and download both the original and robot animation videos!
 
+#### Access from Other Devices on Your Network
+
+The web server is accessible from any device on your local network! When you start the server, it will display multiple URLs:
+
+**On the same machine:**
+```
+http://localhost:5000
+http://127.0.0.1:5000
+```
+
+**From other devices (phones, tablets, other computers):**
+```
+http://YOUR_IP_ADDRESS:5000
+```
+
+To find your network IP address:
+```bash
+make network-ip
+```
+
+**Example:** If your server's IP is `192.168.1.100`, access from other devices at:
+```
+http://192.168.1.100:5000
+```
+
+**Firewall Note:** Make sure port 5000 is allowed through your firewall:
+- **Linux:** `sudo ufw allow 5000`
+- **macOS:** System Preferences → Security & Privacy → Firewall → Firewall Options
+- **Windows:** Windows Defender Firewall → Advanced Settings → Inbound Rules
+
 #### Option B: Desktop Application
 
 Run the real-time mirror:
@@ -116,6 +146,7 @@ make help
 | `make help` | Display all available commands |
 | `make install` | Install dependencies and set up virtual environment |
 | `make web` | **Run the web server application** |
+| `make network-ip` | **Show network IP for remote access** |
 | `make run` | Run the desktop mirror application |
 | `make clean` | Remove Python cache files |
 | `make clean-videos` | Remove uploaded and generated videos |
