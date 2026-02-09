@@ -311,6 +311,56 @@ def record_video():
         }), 500
 
 
+@app.route('/api/upload', methods=['POST'])
+def upload_video():
+    """Upload a video file for processing."""
+    try:
+        # Check if file was uploaded
+        if 'video' not in request.files:
+            return jsonify({
+                'success': False,
+                'error': 'No video file provided'
+            }), 400
+
+        video_file = request.files['video']
+
+        # Check if filename is empty
+        if video_file.filename == '':
+            return jsonify({
+                'success': False,
+                'error': 'No file selected'
+            }), 400
+
+        # Validate file extension
+        allowed_extensions = {'.mp4', '.avi', '.mov', '.mkv', '.webm'}
+        file_ext = Path(video_file.filename).suffix.lower()
+        if file_ext not in allowed_extensions:
+            return jsonify({
+                'success': False,
+                'error': f'Invalid file type. Allowed: {", ".join(allowed_extensions)}'
+            }), 400
+
+        # Generate unique filename
+        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+        safe_filename = f"upload_{timestamp}{file_ext}"
+        video_path = UPLOAD_FOLDER / safe_filename
+
+        # Save uploaded file
+        video_file.save(str(video_path))
+
+        return jsonify({
+            'success': True,
+            'video_path': str(video_path),
+            'filename': video_path.name
+        })
+
+    except (RuntimeError, OSError, ValueError, IOError) as error:
+        return jsonify({
+            'success': False,
+            'error': str(error)
+        }), 500
+
+
 @app.route('/api/process', methods=['POST'])
 def process_video():
     """Process video and generate robot animation."""

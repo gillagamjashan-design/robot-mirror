@@ -129,6 +129,58 @@
             color: white;
         }
 
+        .btn-upload {
+            background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+            color: white;
+        }
+
+        .file-upload {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .file-upload input[type="file"] {
+            flex: 1;
+            min-width: 200px;
+            padding: 10px;
+            border: 2px dashed #667eea;
+            border-radius: 10px;
+            background: #f8f9fa;
+            cursor: pointer;
+        }
+
+        .file-upload input[type="file"]:hover {
+            border-color: #764ba2;
+            background: #e9ecef;
+        }
+
+        .divider {
+            text-align: center;
+            margin: 20px 0;
+            position: relative;
+        }
+
+        .divider::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: #dee2e6;
+        }
+
+        .divider span {
+            background: white;
+            padding: 0 20px;
+            position: relative;
+            color: #6c757d;
+            font-weight: bold;
+        }
+
         .progress {
             background: #f8f9fa;
             border-radius: 10px;
@@ -269,10 +321,19 @@
         <div class="section">
             <h2>📝 How It Works</h2>
             <div class="instructions">
+                <p><strong>Option 1: Record from Webcam</strong></p>
                 <ol>
                     <li><strong>Click "Start Recording"</strong> - The server will record 10 seconds of video from its webcam</li>
                     <li><strong>Perform some movements</strong> - Wave your arms, jump, dance - get creative!</li>
                     <li><strong>Wait for recording to finish</strong> - The video will be automatically saved</li>
+                </ol>
+                <p><strong>Option 2: Upload Your Own Video</strong></p>
+                <ol>
+                    <li><strong>Click "Choose File"</strong> - Select a video from your device (MP4, AVI, MOV, MKV, WebM)</li>
+                    <li><strong>Click "Upload Video"</strong> - The video will be uploaded to the server</li>
+                </ol>
+                <p><strong>Then:</strong></p>
+                <ol start="4">
                     <li><strong>Click "Process & Generate Robot"</strong> - AI will analyze your movements</li>
                     <li><strong>Watch & Download</strong> - See the robot mimic your exact movements!</li>
                 </ol>
@@ -280,21 +341,38 @@
         </div>
 
         <div class="section">
-            <h2>🎬 Record & Process</h2>
+            <h2>🎬 Record or Upload Video</h2>
 
             <div id="message" class="message"></div>
 
+            <!-- Recording Option -->
             <div class="button-group">
                 <button id="recordBtn" class="btn-record" onclick="startRecording()">
                     🎥 Start Recording (10s)
                 </button>
+            </div>
+
+            <div class="divider"><span>OR</span></div>
+
+            <!-- Upload Option -->
+            <div class="file-upload">
+                <input type="file" id="videoFile" accept="video/*" onchange="handleFileSelect()">
+                <button id="uploadBtn" class="btn-upload" onclick="uploadVideo()" disabled>
+                    📤 Upload Video
+                </button>
+            </div>
+
+            <div class="divider"><span>THEN</span></div>
+
+            <!-- Process Button -->
+            <div class="button-group">
                 <button id="processBtn" class="btn-process" onclick="processVideo()" disabled>
                     🤖 Process & Generate Robot
                 </button>
             </div>
 
             <div id="progress" class="progress">
-                <p id="progressText">Recording...</p>
+                <p id="progressText">Processing...</p>
                 <div id="countdown" class="countdown"></div>
                 <div class="progress-bar">
                     <div id="progressFill" class="progress-fill"></div>
@@ -350,6 +428,79 @@
         function hideMessage() {
             const messageDiv = document.getElementById('message');
             messageDiv.className = 'message';
+        }
+
+        function handleFileSelect() {
+            const fileInput = document.getElementById('videoFile');
+            const uploadBtn = document.getElementById('uploadBtn');
+
+            if (fileInput.files.length > 0) {
+                uploadBtn.disabled = false;
+                hideMessage();
+            } else {
+                uploadBtn.disabled = true;
+            }
+        }
+
+        async function uploadVideo() {
+            const fileInput = document.getElementById('videoFile');
+            const uploadBtn = document.getElementById('uploadBtn');
+            const progressDiv = document.getElementById('progress');
+            const progressFill = document.getElementById('progressFill');
+            const progressText = document.getElementById('progressText');
+            const countdownDiv = document.getElementById('countdown');
+
+            if (fileInput.files.length === 0) {
+                showMessage('❌ Please select a video file first', 'error');
+                return;
+            }
+
+            const file = fileInput.files[0];
+
+            // Disable button and show progress
+            uploadBtn.disabled = true;
+            progressDiv.classList.add('show');
+            hideMessage();
+
+            progressText.textContent = 'Uploading video...';
+            countdownDiv.textContent = '📤';
+
+            try {
+                const formData = new FormData();
+                formData.append('video', file);
+
+                // Show upload progress
+                progressFill.style.width = '50%';
+                progressFill.textContent = 'Uploading...';
+
+                const response = await fetch('/api/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    currentVideoFilename = data.filename;
+                    showMessage('✅ Video uploaded successfully! Now click "Process & Generate Robot"', 'success');
+                    document.getElementById('processBtn').disabled = false;
+                    countdownDiv.textContent = '✅';
+                    progressFill.style.width = '100%';
+                    progressFill.textContent = '100%';
+                } else {
+                    showMessage('❌ Upload failed: ' + data.error, 'error');
+                    countdownDiv.textContent = '❌';
+                }
+            } catch (error) {
+                showMessage('❌ Error: ' + error.message, 'error');
+                countdownDiv.textContent = '❌';
+            } finally {
+                uploadBtn.disabled = false;
+                setTimeout(() => {
+                    progressDiv.classList.remove('show');
+                    progressFill.style.width = '0%';
+                }, 3000);
+            }
         }
 
         async function startRecording() {
