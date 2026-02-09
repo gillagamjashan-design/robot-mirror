@@ -1,18 +1,31 @@
 # Robot Mirror 🤖
 
-A real-time body movement tracking application that creates a digital robot twin that mirrors your movements using computer vision and pose detection.
+A body movement tracking application that creates a digital robot twin. Available in two modes:
+
+1. **Desktop App** - Real-time robot mirroring (original version)
+2. **Web App** - Record, upload, and generate robot replay videos (new!)
 
 ## Features
 
-- **Real-time Pose Tracking**: Uses MediaPipe to detect 33 body landmarks with high accuracy
+### Desktop Application
+- **Real-time Pose Tracking**: Uses cvzone/MediaPipe to detect 33 body landmarks
 - **Live Robot Mirroring**: A colorful stick-figure robot that copies your every move
 - **Dual Display**: See both your webcam feed with pose overlay and the robot visualization
 - **Smooth Performance**: Optimized for 30 FPS with minimal latency
-- **Color-Coded Body Parts**:
-  - 🔵 Blue torso
-  - 🟢 Green arms
-  - 🔴 Red legs
-  - 🟠 Orange head/joints
+
+### Web Application (New!)
+- **Web Interface**: Beautiful responsive web UI accessible from any browser
+- **Video Recording**: Records 10-second videos from server's webcam
+- **Pose Analysis**: Extracts pose data from recorded videos
+- **Robot Animation**: Generates robot video that mimics your exact movements
+- **Download Videos**: Download both original and robot animation videos
+- **No Installation Required**: Just run the server and access from browser
+
+### Color-Coded Body Parts (Both Modes)
+- 🔵 Blue torso
+- 🟢 Green arms
+- 🔴 Red legs
+- 🟠 Orange head/joints
 
 ## Requirements
 
@@ -47,7 +60,29 @@ pip install -r requirements.txt
 
 ### 2. Run the Application
 
-Using the Makefile:
+#### Option A: Web Application (Recommended)
+
+Start the web server:
+
+```bash
+make web
+```
+
+Then open your browser and go to:
+```
+http://localhost:5000
+```
+
+**How to use:**
+1. Click "Start Recording" - server records 10 seconds from its webcam
+2. Perform your movements in front of the camera
+3. Wait for recording to complete
+4. Click "Process & Generate Robot"
+5. Watch and download both the original and robot animation videos!
+
+#### Option B: Desktop Application
+
+Run the real-time mirror:
 
 ```bash
 make run
@@ -60,11 +95,10 @@ source venv/bin/activate  # Activate virtual environment
 python robot_mirror.py
 ```
 
-### 3. Use the Application
-
+**How to use:**
 1. Stand in front of your webcam (about 3-6 feet away works best)
 2. The robot will appear in a separate window
-3. Move your arms, legs, or body - the robot will mirror you!
+3. Move your arms, legs, or body - the robot will mirror you in real-time!
 4. Press **ESC** or **Q** to quit
 
 ## Makefile Commands
@@ -81,24 +115,20 @@ make help
 |---------|-------------|
 | `make help` | Display all available commands |
 | `make install` | Install dependencies and set up virtual environment |
-| `make run` | Run the robot mirror application |
+| `make web` | **Run the web server application** |
+| `make run` | Run the desktop mirror application |
 | `make clean` | Remove Python cache files |
-| `make clean-all` | Remove cache files and virtual environment |
+| `make clean-videos` | Remove uploaded and generated videos |
+| `make clean-all` | Remove cache files, videos, and virtual environment |
 | `make info` | Show project information |
 | `make deps` | List installed dependencies |
-| `make check` | Run syntax checks on code |
+| `make check` | Run syntax checks on both scripts |
 
 ## How It Works
 
-### 1. Pose Detection (`PoseTracker` class)
+### Desktop Application Architecture
 
-```python
-# The application uses cvzone (MediaPipe wrapper) to detect 33 body landmarks:
-# - Face: nose, eyes, ears
-# - Upper body: shoulders, elbows, wrists
-# - Torso: hips
-# - Lower body: knees, ankles, feet
-```
+#### 1. Pose Detection (`PoseTracker` class)
 
 The tracker:
 - Captures frames from your webcam at 640x480 resolution
@@ -107,14 +137,7 @@ The tracker:
 - Tracks 33 3D landmarks in real-time with smoothing
 - Flips the image horizontally for a natural mirror experience
 
-### 2. Robot Rendering (`RobotRenderer` class)
-
-```python
-# The robot is drawn using Pygame with:
-# - Lines connecting joints (limbs)
-# - Circles at each joint
-# - Color-coded body parts for easy visualization
-```
+#### 2. Robot Rendering (`RobotRenderer` class)
 
 The renderer:
 - Converts normalized MediaPipe coordinates (0-1) to screen pixels
@@ -122,25 +145,69 @@ The renderer:
 - Renders joint circles for emphasis
 - Updates at 30 FPS for smooth animation
 
-### 3. Main Loop
+#### 3. Main Loop
 
-```python
-# Continuous cycle:
-# 1. Capture webcam frame
-# 2. Detect pose landmarks
-# 3. Draw robot mirroring the pose
-# 4. Display both windows
-# 5. Check for user input (quit)
-```
+Continuous cycle:
+1. Capture webcam frame
+2. Detect pose landmarks
+3. Draw robot mirroring the pose
+4. Display both windows
+5. Check for user input (quit)
+
+### Web Application Architecture
+
+#### 1. Video Recording (`VideoRecorder` class)
+
+The recorder:
+- Accesses the server's webcam (camera 0)
+- Records 10 seconds of video at 640x480 @ 30 FPS
+- Saves video as MP4 format in the `uploads/` folder
+- Flips frames horizontally for mirror effect
+
+#### 2. Pose Extraction (`PoseExtractor` class)
+
+The extractor:
+- Loads the recorded video file
+- Processes each frame through cvzone's PoseDetector
+- Extracts 33 body landmarks per frame
+- Returns a list of poses (one per frame)
+
+#### 3. Robot Animation (`RobotAnimator` class)
+
+The animator:
+- Takes the list of extracted poses
+- Generates frames with robot stick-figure for each pose
+- Applies color-coded body parts (same as desktop app)
+- Saves the animation as MP4 in the `outputs/` folder
+
+#### 4. Web Server (Flask)
+
+The server provides:
+- **GET `/`** - Main web interface
+- **POST `/api/record`** - Start webcam recording
+- **POST `/api/process`** - Generate robot animation from video
+- **GET `/api/download/<filename>`** - Download videos
+- **GET `/api/status`** - Check camera availability
+
+**Workflow:**
+1. User clicks "Start Recording" in browser
+2. Server records 10 seconds from its webcam
+3. Video saved and filename returned to client
+4. User clicks "Process & Generate Robot"
+5. Server extracts poses from video
+6. Server generates robot animation matching the poses
+7. Both videos displayed in browser with download links
 
 ## Dependencies
 
-| Package | Purpose |
-|---------|---------|
-| `opencv-python` | Webcam capture and video processing |
-| `cvzone` | Simplified pose detection (wrapper for MediaPipe) |
-| `pygame` | Graphics rendering and window management |
-| `numpy` | Numerical operations (required by cvzone) |
+| Package | Purpose | Used By |
+|---------|---------|---------|
+| `opencv-python` | Webcam capture and video processing | Both apps |
+| `cvzone` | Simplified pose detection (wrapper for MediaPipe) | Both apps |
+| `pygame` | Graphics rendering and window management | Desktop app |
+| `flask` | Web framework for HTTP server | Web app |
+| `flask-cors` | Cross-origin resource sharing | Web app |
+| `numpy` | Numerical operations (required by cvzone) | Both apps |
 
 ## Troubleshooting
 
@@ -229,10 +296,17 @@ min_tracking_confidence=0.5,   # Lower for smoother tracking (0.3-0.7)
 
 ```
 robot_movement-copy/
-├── robot_mirror.py      # Main application code
-├── requirements.txt     # Python dependencies
-├── Makefile            # Build and run commands
-└── README.md           # This file
+├── robot_mirror.py      # Desktop application (real-time mirror)
+├── web_server.py        # Web application (Flask server)
+├── templates/
+│   └── index.html      # Web interface
+├── uploads/            # Recorded videos (auto-created)
+├── outputs/            # Generated robot animations (auto-created)
+├── requirements.txt    # Python dependencies
+├── Makefile           # Build and run commands
+├── .pylintrc          # Code quality configuration
+├── .gitignore         # Git ignore rules
+└── README.md          # This file
 ```
 
 ## Technical Details
