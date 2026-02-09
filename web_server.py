@@ -4,14 +4,12 @@ Robot Mirror Web Server
 Records video from server's webcam and generates robot replay animation.
 """
 
-import os
 import time
 from datetime import datetime
 from pathlib import Path
 
 import cv2
 import numpy as np
-import pygame
 from flask import Flask, render_template, jsonify, send_file, request
 from flask_cors import CORS
 from cvzone.PoseModule import PoseDetector
@@ -305,7 +303,7 @@ def record_video():
             'filename': video_path.name
         })
 
-    except Exception as error:
+    except (RuntimeError, OSError, ValueError, IOError) as error:
         return jsonify({
             'success': False,
             'error': str(error)
@@ -356,7 +354,7 @@ def process_video():
             'robot_video': output_filename
         })
 
-    except Exception as error:
+    except (RuntimeError, OSError, ValueError, IOError, FileNotFoundError) as error:
         return jsonify({
             'success': False,
             'error': str(error)
@@ -403,7 +401,7 @@ def main():
     print(f"\nUpload folder: {UPLOAD_FOLDER.absolute()}")
     print(f"Output folder: {OUTPUT_FOLDER.absolute()}")
     print(f"Recording duration: {RECORDING_DURATION} seconds")
-    print(f"\nStarting server on http://localhost:5000")
+    print("\nStarting server on http://localhost:5000")
     print("=" * 60)
 
     app.run(host='0.0.0.0', port=5000, debug=True)
