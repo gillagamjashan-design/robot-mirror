@@ -15,10 +15,12 @@ A body movement tracking application that creates a digital robot twin. Availabl
 
 ### Web Application (New!)
 - **Web Interface**: Beautiful responsive web UI accessible from any browser
-- **Video Recording**: Records 10-second videos from server's webcam
-- **Pose Analysis**: Extracts pose data from recorded videos
+- **Video Recording**: Records 10-second videos from server's webcam (if available)
+- **Video Upload**: Upload your own videos (MP4, AVI, MOV, MKV, WebM) - perfect for testing!
+- **Pose Analysis**: Extracts pose data from recorded or uploaded videos
 - **Robot Animation**: Generates robot video that mimics your exact movements
 - **Download Videos**: Download both original and robot animation videos
+- **Network Access**: Access from any device on your local network
 - **No Installation Required**: Just run the server and access from browser
 
 ### Color-Coded Body Parts (Both Modes)
@@ -73,12 +75,20 @@ Then open your browser and go to:
 http://localhost:5000
 ```
 
-**How to use:**
+**How to use - Option 1 (Recording):**
 1. Click "Start Recording" - server records 10 seconds from its webcam
 2. Perform your movements in front of the camera
 3. Wait for recording to complete
 4. Click "Process & Generate Robot"
 5. Watch and download both the original and robot animation videos!
+
+**How to use - Option 2 (Upload):**
+1. Click "Choose File" and select a video (MP4, AVI, MOV, MKV, WebM)
+2. Click "Upload Video" - your video will be uploaded to the server
+3. Click "Process & Generate Robot" - AI analyzes your movements
+4. Watch and download both the original and robot animation videos!
+
+**Note**: The upload feature is perfect for testing when no webcam is available!
 
 #### Access from Other Devices on Your Network
 
