@@ -16,9 +16,11 @@ A real-time body movement tracking application that creates a digital robot twin
 
 ## Requirements
 
-- Python 3.8 or higher
-- Webcam (built-in or external)
+- Python 3.8 or higher (tested with Python 3.13)
+- **Webcam (built-in or external)** - Required for pose detection
 - Linux, macOS, or Windows
+
+**Note**: This application requires a working webcam. If you see a "Could not open webcam" error, ensure your camera is connected, not in use by other applications, and has proper permissions.
 
 ## Quick Start
 
@@ -91,7 +93,7 @@ make help
 ### 1. Pose Detection (`PoseTracker` class)
 
 ```python
-# The application uses MediaPipe's Pose model to detect 33 body landmarks:
+# The application uses cvzone (MediaPipe wrapper) to detect 33 body landmarks:
 # - Face: nose, eyes, ears
 # - Upper body: shoulders, elbows, wrists
 # - Torso: hips
@@ -100,8 +102,9 @@ make help
 
 The tracker:
 - Captures frames from your webcam at 640x480 resolution
+- Uses cvzone's simplified PoseDetector API for reliable pose detection
 - Processes each frame to detect your body pose
-- Tracks 33 3D landmarks in real-time
+- Tracks 33 3D landmarks in real-time with smoothing
 - Flips the image horizontally for a natural mirror experience
 
 ### 2. Robot Rendering (`RobotRenderer` class)
@@ -135,9 +138,9 @@ The renderer:
 | Package | Purpose |
 |---------|---------|
 | `opencv-python` | Webcam capture and video processing |
-| `mediapipe` | Pose detection and landmark tracking |
+| `cvzone` | Simplified pose detection (wrapper for MediaPipe) |
 | `pygame` | Graphics rendering and window management |
-| `numpy` | Numerical operations (required by MediaPipe) |
+| `numpy` | Numerical operations (required by cvzone) |
 
 ## Troubleshooting
 
