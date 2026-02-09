@@ -4,6 +4,7 @@ Robot Mirror Web Server
 Records video from server's webcam and generates robot replay animation.
 """
 
+import socket
 import time
 from datetime import datetime
 from pathlib import Path
@@ -393,16 +394,42 @@ def status():
     })
 
 
+def get_local_ip():
+    """Get the local IP address of this machine."""
+    try:
+        # Create a socket connection to get local IP
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        # Connect to an external address (doesn't actually send data)
+        sock.connect(("8.8.8.8", 80))
+        local_ip = sock.getsockname()[0]
+        sock.close()
+        return local_ip
+    except OSError:
+        return "127.0.0.1"
+
+
 def main():
     """Start the web server."""
-    print("=" * 60)
-    print("Robot Mirror Web Server")
-    print("=" * 60)
-    print(f"\nUpload folder: {UPLOAD_FOLDER.absolute()}")
-    print(f"Output folder: {OUTPUT_FOLDER.absolute()}")
-    print(f"Recording duration: {RECORDING_DURATION} seconds")
-    print("\nStarting server on http://localhost:5000")
-    print("=" * 60)
+    local_ip = get_local_ip()
+
+    print("=" * 70)
+    print("🤖 Robot Mirror Web Server")
+    print("=" * 70)
+    print(f"\n📁 Upload folder: {UPLOAD_FOLDER.absolute()}")
+    print(f"📁 Output folder: {OUTPUT_FOLDER.absolute()}")
+    print(f"⏱️  Recording duration: {RECORDING_DURATION} seconds @ {FPS} FPS")
+    print("\n" + "=" * 70)
+    print("🌐 Access the web interface from:")
+    print("=" * 70)
+    print(f"\n  On this computer:")
+    print(f"    → http://localhost:5000")
+    print(f"    → http://127.0.0.1:5000")
+    print(f"\n  From other devices on your network:")
+    print(f"    → http://{local_ip}:5000")
+    print("\n" + "=" * 70)
+    print("\n💡 Tip: Make sure your firewall allows connections on port 5000")
+    print("💡 Tip: Press Ctrl+C to stop the server")
+    print("=" * 70 + "\n")
 
     app.run(host='0.0.0.0', port=5000, debug=True)
 
