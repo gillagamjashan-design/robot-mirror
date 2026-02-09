@@ -49,6 +49,16 @@ run-direct: ## Run without virtual environment (uses system Python)
 	@echo "$(BLUE)Starting Robot Mirror (system Python)...$(NC)"
 	@$(PYTHON) $(MAIN_SCRIPT)
 
+web: check-venv ## Run the web server application
+	@echo "$(BLUE)Starting Robot Mirror Web Server...$(NC)"
+	@echo "$(YELLOW)Open http://localhost:5000 in your browser$(NC)"
+	@$(PYTHON_VENV) web_server.py
+
+web-direct: ## Run web server without virtual environment
+	@echo "$(BLUE)Starting Robot Mirror Web Server (system Python)...$(NC)"
+	@echo "$(YELLOW)Open http://localhost:5000 in your browser$(NC)"
+	@$(PYTHON) web_server.py
+
 ##@ Development
 
 format: check-venv ## Format code with black (requires black installed)
@@ -71,11 +81,12 @@ lint: check-venv ## Lint code with pylint (requires pylint installed)
 check: check-venv ## Run basic code checks
 	@echo "$(BLUE)Checking Python syntax...$(NC)"
 	@$(PYTHON_VENV) -m py_compile $(MAIN_SCRIPT)
+	@$(PYTHON_VENV) -m py_compile web_server.py
 	@echo "$(GREEN)✓ Syntax check passed$(NC)"
 
 ##@ Cleanup
 
-clean: ## Remove Python cache files and virtual environment
+clean: ## Remove Python cache files
 	@echo "$(BLUE)Cleaning up...$(NC)"
 	@find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
 	@find . -type f -name "*.pyc" -delete 2>/dev/null || true
@@ -84,7 +95,12 @@ clean: ## Remove Python cache files and virtual environment
 	@rm -rf .pytest_cache .mypy_cache .coverage htmlcov 2>/dev/null || true
 	@echo "$(GREEN)✓ Cache files cleaned$(NC)"
 
-clean-all: clean ## Remove cache files AND virtual environment
+clean-videos: ## Remove uploaded and generated videos
+	@echo "$(BLUE)Removing video files...$(NC)"
+	@rm -rf uploads/* outputs/* 2>/dev/null || true
+	@echo "$(GREEN)✓ Video files removed$(NC)"
+
+clean-all: clean clean-videos ## Remove cache files, videos, AND virtual environment
 	@echo "$(BLUE)Removing virtual environment...$(NC)"
 	@rm -rf $(VENV)
 	@echo "$(GREEN)✓ Virtual environment removed$(NC)"
