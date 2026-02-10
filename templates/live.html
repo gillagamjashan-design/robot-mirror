@@ -247,8 +247,8 @@
             <div class="stream-container">
                 <h2>📹 Your Webcam</h2>
                 <div class="stream-box" id="webcamBox">
-                    <div class="stream-placeholder">Webcam not started</div>
-                    <img id="webcamStream" style="display: none;">
+                    <div class="stream-placeholder" id="webcamPlaceholder">Requesting camera access...</div>
+                    <video id="webcamVideo" autoplay playsinline style="display: none; width: 100%; height: 100%; object-fit: contain;"></video>
                     <div class="fps-counter" id="webcamFps" style="display: none;">0 FPS</div>
                 </div>
             </div>
