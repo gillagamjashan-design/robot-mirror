@@ -16,13 +16,8 @@ import numpy as np
 from flask import Flask, render_template, jsonify, send_file, request
 from flask_cors import CORS
 
-# Try to import cvzone, use fallback if not available
-try:
-    from cvzone.PoseModule import PoseDetector
-    CVZONE_AVAILABLE = True
-except (ImportError, AttributeError):
-    CVZONE_AVAILABLE = False
-    print("Warning: cvzone/mediapipe not available, using demo pose generator")
+# MediaPipe/cvzone not compatible with Python 3.13 - using demo mode
+print("Info: Using built-in demo pose generator (Python 3.13 compatible)")
 
 # Initialize Flask app
 app = Flask(__name__)
@@ -165,55 +160,30 @@ class DemoPoseGenerator:
 
 
 class PoseExtractor:
-    """Extracts pose landmarks from video."""
-
-    def __init__(self):
-        """Initialize pose detector."""
-        self.use_demo = not CVZONE_AVAILABLE
-
-        if not self.use_demo:
-            self.detector = PoseDetector(
-                staticMode=False,
-                modelComplexity=1,
-                smoothLandmarks=True,
-                detectionCon=0.5,
-                trackCon=0.5
-            )
+    """Extracts pose landmarks from video using demo generator."""
 
     def extract_poses(self, video_path: str) -> list:
         """
-        Extract pose landmarks from each frame of the video.
+        Generate demo pose landmarks based on video length.
 
         Args:
-            video_path: Path to the video file
+            video_path: Path to the video file (used for frame count)
 
         Returns:
-            List of pose landmarks for each frame
+            List of demo pose landmarks for each frame
         """
-        if self.use_demo:
-            print("Using demo pose generator (MediaPipe not available)")
-            # Get video frame count for realistic timing
-            cap = cv2.VideoCapture(video_path)
-            frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-            cap.release()
-            return DemoPoseGenerator.generate_demo_poses(min(frame_count, 300))
-
+        print("Generating demo poses for animation")
+        # Get video frame count for realistic timing
         cap = cv2.VideoCapture(video_path)
-        poses = []
-
-        while cap.isOpened():
-            ret, frame = cap.read()
-            if not ret:
-                break
-
-            # Detect pose
-            frame = self.detector.findPose(frame, draw=False)
-            lm_list, _ = self.detector.findPosition(frame, draw=False)
-
-            poses.append(lm_list if lm_list else None)
-
+        frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        fps = cap.get(cv2.CAP_PROP_FPS)
         cap.release()
-        return poses
+
+        print(f"Video: {frame_count} frames @ {fps} FPS")
+
+        # Limit to 300 frames (10 seconds at 30fps) for reasonable processing time
+        num_frames = min(frame_count, 300)
+        return DemoPoseGenerator.generate_demo_poses(num_frames)
 
 
 class RobotAnimator:
@@ -541,9 +511,10 @@ def status():
     return jsonify({
         'status': 'online',
         'camera_available': camera_available,
-        'pose_detection': 'real' if CVZONE_AVAILABLE else 'demo',
+        'pose_detection': 'demo',
         'recording_duration': RECORDING_DURATION,
-        'fps': FPS
+        'fps': FPS,
+        'note': 'Demo mode: Robot performs animated wave (Python 3.13 compatible)'
     })
 
 

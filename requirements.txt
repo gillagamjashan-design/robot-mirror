@@ -1,7 +1,6 @@
 # Core dependencies for Robot Mirror application
 # Computer vision and pose detection
 opencv-python>=4.8.0
-cvzone>=1.6.1  # Simplified pose detection wrapper for MediaPipe
 
 # Web framework
 flask>=3.0.0
@@ -12,3 +11,6 @@ pygame>=2.5.0
 
 # Utilities
 numpy>=1.24.0
+
+# Note: MediaPipe/cvzone removed due to Python 3.13 incompatibility
+# The application uses a built-in demo pose generator instead
