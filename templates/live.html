@@ -275,10 +275,11 @@
 
         // Client-side webcam capture
         let webcamStream = null;
-        let webcamVideo = null;
+        let webcamVideoElement = null;
         let webcamCanvas = null;
         let webcamContext = null;
         let webcamInterval = null;
+        let cameraInitialized = false;
 
         // Connection status
         socket.on('connect', () => {
@@ -301,23 +302,29 @@
             `;
         });
 
-        // Webcam controls - CLIENT-SIDE CAPTURE
-        async function startWebcam() {
-            console.log('Starting webcam (browser capture)...');
+        // Initialize webcam automatically on page load
+        async function initializeWebcam() {
+            console.log('Initializing webcam automatically...');
 
             try {
+                // Check browser compatibility
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    throw new Error('Your browser does not support webcam access. Please use Chrome, Firefox, or Edge.');
+                }
+
                 // Request access to user's webcam
                 webcamStream = await navigator.mediaDevices.getUserMedia({
-                    video: { width: 640, height: 480 }
+                    video: { width: 640, height: 480, facingMode: 'user' }
                 });
 
-                // Create hidden video element to receive webcam stream
-                webcamVideo = document.createElement('video');
-                webcamVideo.srcObject = webcamStream;
-                webcamVideo.autoplay = true;
-                webcamVideo.playsInline = true;
+                // Get the video element from the page
+                webcamVideoElement = document.getElementById('webcamVideo');
+                webcamVideoElement.srcObject = webcamStream;
 
-                // Create canvas for frame capture
+                // Apply mirror effect using CSS transform
+                webcamVideoElement.style.transform = 'scaleX(-1)';
+
+                // Create canvas for frame capture (used for sending to server)
                 webcamCanvas = document.createElement('canvas');
                 webcamCanvas.width = 640;
                 webcamCanvas.height = 480;
@@ -325,18 +332,23 @@
 
                 // Wait for video to be ready
                 await new Promise((resolve) => {
-                    webcamVideo.onloadedmetadata = () => {
-                        webcamVideo.play();
+                    webcamVideoElement.onloadedmetadata = () => {
+                        webcamVideoElement.play();
                         resolve();
                     };
                 });
+
+                // Show video, hide placeholder
+                document.getElementById('webcamPlaceholder').style.display = 'none';
+                webcamVideoElement.style.display = 'block';
+                document.getElementById('webcamFps').style.display = 'block';
 
                 // Start capturing and sending frames at 30 FPS
                 webcamInterval = setInterval(() => {
                     // Draw video frame to canvas (flip horizontally for mirror effect)
                     webcamContext.save();
                     webcamContext.scale(-1, 1);
-                    webcamContext.drawImage(webcamVideo, -640, 0, 640, 480);
+                    webcamContext.drawImage(webcamVideoElement, -640, 0, 640, 480);
                     webcamContext.restore();
 
                     // Convert to base64 JPEG
@@ -344,18 +356,47 @@
 
                     // Send to server
                     socket.emit('webcam_frame_upload', { frame: frameData });
+                    webcamFrameCount++;
                 }, 1000 / 30); // 30 FPS
 
                 // Update UI
                 document.getElementById('startWebcamBtn').disabled = true;
                 document.getElementById('stopWebcamBtn').disabled = false;
+                cameraInitialized = true;
 
-                console.log('Webcam started successfully');
+                console.log('✅ Webcam initialized and streaming successfully');
             } catch (error) {
-                console.error('Failed to start webcam:', error);
-                alert('Failed to access webcam: ' + error.message + '\n\nPlease ensure:\n1. You granted camera permissions\n2. No other application is using the camera\n3. Your browser supports webcam access');
-                stopWebcam();
+                console.error('❌ Failed to initialize webcam:', error);
+
+                // Display user-friendly error message
+                const placeholder = document.getElementById('webcamPlaceholder');
+                placeholder.innerHTML = `
+                    <div style="color: #ff6b6b; padding: 20px;">
+                        <h3>❌ Camera Access Denied</h3>
+                        <p style="margin-top: 10px;">${error.message}</p>
+                        <p style="margin-top: 10px; font-size: 0.9em;">
+                            <strong>To fix this:</strong><br>
+                            1. Click the camera icon in your browser's address bar<br>
+                            2. Allow camera access for this site<br>
+                            3. Refresh the page
+                        </p>
+                    </div>
+                `;
+
+                // Keep start button enabled so user can retry
+                document.getElementById('startWebcamBtn').disabled = false;
+                document.getElementById('stopWebcamBtn').disabled = true;
+                cameraInitialized = false;
             }
+        }
+
+        // Webcam controls - START (manual or retry)
+        async function startWebcam() {
+            if (cameraInitialized) {
+                console.log('Webcam already running');
+                return;
+            }
+            await initializeWebcam();
         }
 
         function stopWebcam() {
@@ -373,17 +414,24 @@
                 webcamStream = null;
             }
 
+            // Stop video element
+            if (webcamVideoElement) {
+                webcamVideoElement.srcObject = null;
+            }
+
             // Clean up
-            webcamVideo = null;
+            webcamVideoElement = null;
             webcamCanvas = null;
             webcamContext = null;
+            cameraInitialized = false;
 
             // Update UI
             document.getElementById('startWebcamBtn').disabled = false;
             document.getElementById('stopWebcamBtn').disabled = true;
-            document.getElementById('webcamStream').style.display = 'none';
+            document.getElementById('webcamVideo').style.display = 'none';
             document.getElementById('webcamFps').style.display = 'none';
-            document.getElementById('webcamBox').querySelector('.stream-placeholder').style.display = 'block';
+            document.getElementById('webcamPlaceholder').style.display = 'block';
+            document.getElementById('webcamPlaceholder').textContent = 'Webcam stopped';
         }
 
         // Robot controls
@@ -404,14 +452,10 @@
             document.getElementById('robotBox').querySelector('.stream-placeholder').style.display = 'block';
         }
 
-        // Webcam frame handler
+        // Webcam frame handler (for server echo - optional, not used for display)
         socket.on('webcam_frame', (data) => {
-            const img = document.getElementById('webcamStream');
-            img.src = data.frame;
-            img.style.display = 'block';
-            document.getElementById('webcamBox').querySelector('.stream-placeholder').style.display = 'none';
-            document.getElementById('webcamFps').style.display = 'block';
-
+            // We display the webcam feed directly from the video element
+            // This handler is kept for compatibility but not actively used for display
             webcamFrameCount++;
             updateFps();
         });
@@ -454,6 +498,15 @@
 
         // Update FPS every second
         setInterval(updateFps, 1000);
+
+        // Initialize webcam automatically when page loads
+        window.addEventListener('DOMContentLoaded', () => {
+            console.log('Page loaded, requesting camera access...');
+            // Small delay to ensure Socket.IO is connected
+            setTimeout(() => {
+                initializeWebcam();
+            }, 500);
+        });
     </script>
 </body>
 </html>
