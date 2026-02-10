@@ -3,19 +3,18 @@
 Robot Mirror Live Server
 Real-time webcam tracking with robot mirroring using WebSocket streaming.
 """
+# pylint: disable=global-statement  # Global state needed for WebSocket handlers
 
 import socket
 import time
 import math
 import base64
-from io import BytesIO
 
 import cv2
 import numpy as np
 from flask import Flask, render_template
 from flask_socketio import SocketIO, emit
 from flask_cors import CORS
-from PIL import Image
 
 # Initialize Flask app
 app = Flask(__name__)
@@ -29,8 +28,8 @@ FRAME_WIDTH = 640
 FRAME_HEIGHT = 480
 
 # Global state
-webcam_active = False
-robot_active = False
+WEBCAM_ACTIVE = False
+ROBOT_ACTIVE = False
 
 
 class LivePoseGenerator:
@@ -240,8 +239,8 @@ def index():
 @socketio.on('start_webcam')
 def handle_start_webcam():
     """Start webcam streaming."""
-    global webcam_active
-    webcam_active = True
+    global WEBCAM_ACTIVE
+    WEBCAM_ACTIVE = True
 
     cap = cv2.VideoCapture(0)
     if not cap.isOpened():
@@ -254,7 +253,7 @@ def handle_start_webcam():
 
     print("Webcam streaming started")
 
-    while webcam_active:
+    while WEBCAM_ACTIVE:
         ret, frame = cap.read()
         if not ret:
             break
@@ -276,23 +275,23 @@ def handle_start_webcam():
 @socketio.on('stop_webcam')
 def handle_stop_webcam():
     """Stop webcam streaming."""
-    global webcam_active
-    webcam_active = False
+    global WEBCAM_ACTIVE
+    WEBCAM_ACTIVE = False
     print("Webcam stop requested")
 
 
 @socketio.on('start_robot')
 def handle_start_robot():
     """Start robot mirroring."""
-    global robot_active
-    robot_active = True
+    global ROBOT_ACTIVE
+    ROBOT_ACTIVE = True
 
     pose_gen = LivePoseGenerator()
     renderer = RobotRenderer()
 
     print("Robot streaming started (demo mode)")
 
-    while robot_active:
+    while ROBOT_ACTIVE:
         # Generate pose
         pose = pose_gen.generate_pose()
 
@@ -312,8 +311,8 @@ def handle_start_robot():
 @socketio.on('stop_robot')
 def handle_stop_robot():
     """Stop robot mirroring."""
-    global robot_active
-    robot_active = False
+    global ROBOT_ACTIVE
+    ROBOT_ACTIVE = False
     print("Robot stop requested")
 
 
@@ -332,9 +331,9 @@ def handle_connect():
 @socketio.on('disconnect')
 def handle_disconnect():
     """Handle client disconnection."""
-    global webcam_active, robot_active
-    webcam_active = False
-    robot_active = False
+    global WEBCAM_ACTIVE, ROBOT_ACTIVE
+    WEBCAM_ACTIVE = False
+    ROBOT_ACTIVE = False
     print("Client disconnected")
 
 
@@ -345,7 +344,7 @@ def main():
     print("=" * 70)
     print("🤖 Robot Mirror Live Tracking Server")
     print("=" * 70)
-    print(f"\n⚡ Real-time mode: Demo animation (Python 3.13 compatible)")
+    print("\n⚡ Real-time mode: Demo animation (Python 3.13 compatible)")
     print(f"🎥 Frame rate: {FPS} FPS")
     print(f"📐 Resolution: {FRAME_WIDTH}x{FRAME_HEIGHT}")
     print("\n" + "=" * 70)
@@ -354,7 +353,7 @@ def main():
     print("\n  On this computer:")
     print("    → http://localhost:5000")
     print("    → http://127.0.0.1:5000")
-    print(f"\n  From other devices on your network:")
+    print("\n  From other devices on your network:")
     print(f"    → http://{local_ip}:5000")
     print("\n" + "=" * 70)
     print("\n💡 Tip: Robot uses demo animation (waving arms)")
