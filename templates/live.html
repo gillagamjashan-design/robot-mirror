@@ -273,6 +273,13 @@
         let robotFrameCount = 0;
         let lastFpsUpdate = Date.now();
 
+        // Client-side webcam capture
+        let webcamStream = null;
+        let webcamVideo = null;
+        let webcamCanvas = null;
+        let webcamContext = null;
+        let webcamInterval = null;
+
         // Connection status
         socket.on('connect', () => {
             console.log('Connected to server');
@@ -294,17 +301,84 @@
             `;
         });
 
-        // Webcam controls
-        function startWebcam() {
-            console.log('Starting webcam...');
-            socket.emit('start_webcam');
-            document.getElementById('startWebcamBtn').disabled = true;
-            document.getElementById('stopWebcamBtn').disabled = false;
+        // Webcam controls - CLIENT-SIDE CAPTURE
+        async function startWebcam() {
+            console.log('Starting webcam (browser capture)...');
+
+            try {
+                // Request access to user's webcam
+                webcamStream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: 640, height: 480 }
+                });
+
+                // Create hidden video element to receive webcam stream
+                webcamVideo = document.createElement('video');
+                webcamVideo.srcObject = webcamStream;
+                webcamVideo.autoplay = true;
+                webcamVideo.playsInline = true;
+
+                // Create canvas for frame capture
+                webcamCanvas = document.createElement('canvas');
+                webcamCanvas.width = 640;
+                webcamCanvas.height = 480;
+                webcamContext = webcamCanvas.getContext('2d');
+
+                // Wait for video to be ready
+                await new Promise((resolve) => {
+                    webcamVideo.onloadedmetadata = () => {
+                        webcamVideo.play();
+                        resolve();
+                    };
+                });
+
+                // Start capturing and sending frames at 30 FPS
+                webcamInterval = setInterval(() => {
+                    // Draw video frame to canvas (flip horizontally for mirror effect)
+                    webcamContext.save();
+                    webcamContext.scale(-1, 1);
+                    webcamContext.drawImage(webcamVideo, -640, 0, 640, 480);
+                    webcamContext.restore();
+
+                    // Convert to base64 JPEG
+                    const frameData = webcamCanvas.toDataURL('image/jpeg', 0.85);
+
+                    // Send to server
+                    socket.emit('webcam_frame_upload', { frame: frameData });
+                }, 1000 / 30); // 30 FPS
+
+                // Update UI
+                document.getElementById('startWebcamBtn').disabled = true;
+                document.getElementById('stopWebcamBtn').disabled = false;
+
+                console.log('Webcam started successfully');
+            } catch (error) {
+                console.error('Failed to start webcam:', error);
+                alert('Failed to access webcam: ' + error.message + '\n\nPlease ensure:\n1. You granted camera permissions\n2. No other application is using the camera\n3. Your browser supports webcam access');
+                stopWebcam();
+            }
         }
 
         function stopWebcam() {
             console.log('Stopping webcam...');
-            socket.emit('stop_webcam');
+
+            // Stop frame capture interval
+            if (webcamInterval) {
+                clearInterval(webcamInterval);
+                webcamInterval = null;
+            }
+
+            // Stop webcam stream
+            if (webcamStream) {
+                webcamStream.getTracks().forEach(track => track.stop());
+                webcamStream = null;
+            }
+
+            // Clean up
+            webcamVideo = null;
+            webcamCanvas = null;
+            webcamContext = null;
+
+            // Update UI
             document.getElementById('startWebcamBtn').disabled = false;
             document.getElementById('stopWebcamBtn').disabled = true;
             document.getElementById('webcamStream').style.display = 'none';

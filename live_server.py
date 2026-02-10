@@ -28,7 +28,6 @@ FRAME_WIDTH = 640
 FRAME_HEIGHT = 480
 
 # Global state
-WEBCAM_ACTIVE = False
 ROBOT_ACTIVE = False
 
 
@@ -236,48 +235,21 @@ def index():
     return render_template('live.html')
 
 
-@socketio.on('start_webcam')
-def handle_start_webcam():
-    """Start webcam streaming."""
-    global WEBCAM_ACTIVE
-    WEBCAM_ACTIVE = True
+@socketio.on('webcam_frame_upload')
+def handle_webcam_frame(data):
+    """Receive webcam frame from client browser."""
+    # Client sends frames - just echo them back for display
+    # In real implementation, you could process these frames
+    socketio.emit('webcam_frame', {'frame': data['frame']})
 
+
+@socketio.on('check_server_camera')
+def handle_check_camera():
+    """Check if server has a camera (for backwards compatibility)."""
     cap = cv2.VideoCapture(0)
-    if not cap.isOpened():
-        emit('webcam_error', {'error': 'Could not open webcam'})
-        return
-
-    cap.set(cv2.CAP_PROP_FRAME_WIDTH, FRAME_WIDTH)
-    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, FRAME_HEIGHT)
-    cap.set(cv2.CAP_PROP_FPS, FPS)
-
-    print("Webcam streaming started")
-
-    while WEBCAM_ACTIVE:
-        ret, frame = cap.read()
-        if not ret:
-            break
-
-        # Flip frame for mirror effect
-        frame = cv2.flip(frame, 1)
-
-        # Convert to base64 and send
-        frame_data = frame_to_base64(frame)
-        socketio.emit('webcam_frame', {'frame': frame_data})
-
-        # Control frame rate
-        socketio.sleep(1 / FPS)
-
+    has_camera = cap.isOpened()
     cap.release()
-    print("Webcam streaming stopped")
-
-
-@socketio.on('stop_webcam')
-def handle_stop_webcam():
-    """Stop webcam streaming."""
-    global WEBCAM_ACTIVE
-    WEBCAM_ACTIVE = False
-    print("Webcam stop requested")
+    emit('server_camera_status', {'available': has_camera})
 
 
 @socketio.on('start_robot')
