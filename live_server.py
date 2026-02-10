@@ -254,6 +254,14 @@ class RobotRenderer:
         else:
             x_coord, y_coord = landmark[0], landmark[1]
 
+        # TensorFlow.js MoveNet returns normalized coordinates (0-1)
+        # Need to scale to pixel coordinates
+        # If coordinates are already in pixel range (> 1), don't scale
+        if x_coord <= 1.0 and y_coord <= 1.0:
+            # Normalized coordinates - scale to frame size
+            x_coord = x_coord * FRAME_WIDTH
+            y_coord = y_coord * FRAME_HEIGHT
+
         # Flip for mirror effect
         x_pos = int((FRAME_WIDTH - x_coord))
         y_pos = int(y_coord)
@@ -390,8 +398,11 @@ def handle_check_camera():
 def handle_pose_data(data):
     """Receive real pose data from client."""
     global LATEST_POSE
-    LATEST_POSE = data.get('landmarks')
-    # print(f"Received pose with {len(LATEST_POSE)} landmarks")  # Debug
+    landmarks = data.get('landmarks')
+    if landmarks and len(landmarks) > 0:
+        LATEST_POSE = landmarks
+        # Uncomment for debugging:
+        # print(f"✓ Received pose with {len(LATEST_POSE)} landmarks")
 
 
 @socketio.on('start_robot')
@@ -403,6 +414,8 @@ def handle_start_robot():
     pose_gen = LivePoseGenerator()  # Fallback for demo mode
     renderer = RobotRenderer()
 
+    using_real_pose = False  # Track if we've switched to real poses
+
     print("Robot streaming started (REAL POSE TRACKING MODE)")
     print("Waiting for pose data from client...")
 
@@ -410,9 +423,15 @@ def handle_start_robot():
         # Use real pose data if available, otherwise use demo
         if LATEST_POSE and len(LATEST_POSE) > 0:
             pose = LATEST_POSE
+            if not using_real_pose:
+                print("✓✓✓ REAL POSE DATA RECEIVED - Robot now copying YOUR movements! ✓✓✓")
+                using_real_pose = True
         else:
             # Fallback to demo if no pose data yet
             pose = pose_gen.generate_pose()
+            if using_real_pose:
+                print("⚠ Lost pose data - falling back to demo mode")
+                using_real_pose = False
 
         # Render robot
         robot_frame = renderer.render_frame(pose)
