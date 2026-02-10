@@ -9,6 +9,8 @@ A body movement tracking application that creates a digital robot twin. Availabl
 ## Features
 
 ### Live Tracking Server (⭐ NEW!)
+- **HTTPS Support**: Full HTTPS with automatic self-signed certificate generation
+- **Network Camera Access**: Camera works from any device on your network (requires HTTPS)
 - **Automatic Camera Access**: Browser requests camera permission on page load - just click "Allow"
 - **Instant Live Feed**: Webcam starts automatically when permission is granted
 - **Real-Time Streaming**: Live webcam feed with instant robot response
@@ -92,16 +94,26 @@ pip install -r requirements.txt
 
 #### Option A: Live Tracking (⭐ Recommended for Real-Time)
 
-Start the live tracking server:
+**For localhost access only (HTTP):**
 
 ```bash
 make live
 ```
 
-Then open your browser and go to:
+Then open: `http://localhost:5000`
+
+**For network access from other devices (HTTPS - REQUIRED):**
+
+```bash
+make live-https
 ```
-http://localhost:5000
-```
+
+Then open from any device: `https://YOUR_IP:5000`
+
+The first time you run `make live-https`, it will automatically generate SSL certificates. Your browser will show a security warning (normal for self-signed certificates):
+- **Chrome/Edge**: Click "Advanced" → "Proceed to localhost (unsafe)"
+- **Firefox**: Click "Advanced" → "Accept the Risk and Continue"
+- **Safari**: Click "Show Details" → "visit this website"
 
 **How to use:**
 1. Open the page - your browser will automatically request camera permission
@@ -112,7 +124,11 @@ http://localhost:5000
 6. Use Stop/Start buttons to control each stream independently
 7. FPS counters show real-time performance
 
-**Note:** If you accidentally denied camera access, click the camera icon in your browser's address bar and select "Allow", then refresh the page.
+**Important Notes:**
+- 🔒 **HTTPS is required** for camera access from network devices (not localhost)
+- 📱 Access from phones/tablets requires HTTPS: `make live-https`
+- 🖥️ Localhost-only testing works with HTTP: `make live`
+- If you denied camera access, click the camera icon in browser's address bar → "Allow" → refresh
 
 #### Option B: Web Application (For Video Upload/Download)
 
@@ -207,8 +223,11 @@ make help
 |---------|-------------|
 | `make help` | Display all available commands |
 | `make install` | Install dependencies and set up virtual environment |
-| `make live` | **⭐ Run the live tracking server (auto-selects available port)** |
-| `make live-port PORT=8080` | Run live server on a specific port |
+| `make live` | Run the live tracking server (HTTP - localhost only) |
+| `make live-https` | **⭐ Run live server with HTTPS (REQUIRED for network access)** |
+| `make setup-ssl` | Generate SSL certificates for HTTPS |
+| `make live-port PORT=8080` | Run live server on a specific port (HTTP) |
+| `make live-port-https PORT=8443` | Run live server on a specific port (HTTPS) |
 | `make web` | Run the web server application (video upload/download) |
 | `make network-ip` | Show network IP for remote access |
 | `make run` | Run the desktop mirror application |
@@ -375,6 +394,58 @@ The server provides:
   ```python
   self.cap = cv2.VideoCapture(1)  # Try 1, 2, 3, etc.
   ```
+
+### HTTPS / Network Camera Access Issues
+
+**Problem**: Camera doesn't work when accessing from another device, shows "HTTPS Required" error
+
+**Root Cause**: Browsers require HTTPS for `getUserMedia()` API when accessing from non-localhost addresses. This is a security requirement by all modern browsers.
+
+**Solution - Use HTTPS Mode:**
+
+```bash
+# Start server with HTTPS
+make live-https
+```
+
+The first time, it automatically generates self-signed SSL certificates. Your browser will show a security warning (this is normal):
+
+**Chrome/Edge:**
+1. You'll see "Your connection is not private"
+2. Click "Advanced"
+3. Click "Proceed to [hostname] (unsafe)"
+
+**Firefox:**
+1. You'll see "Warning: Potential Security Risk Ahead"
+2. Click "Advanced"
+3. Click "Accept the Risk and Continue"
+
+**Safari:**
+1. You'll see "This Connection Is Not Private"
+2. Click "Show Details"
+3. Click "visit this website"
+
+**Manual SSL Certificate Generation:**
+```bash
+make setup-ssl
+```
+
+**Alternative - Use localhost (HTTP works):**
+If you're testing on the same machine, use:
+```bash
+make live
+# Then open: http://localhost:5000
+```
+
+**Verify HTTPS is working:**
+- URL should show `https://` (not `http://`)
+- Check browser console (F12) - should see "HTTPS Mode" logs
+- Camera permission popup should appear
+
+**Why HTTPS is Required:**
+- Browser security policy blocks camera/microphone on HTTP connections
+- Exception: localhost/127.0.0.1 (HTTP allowed for local development)
+- Network access requires HTTPS (phones, tablets, other computers)
 
 ### Port Conflict Issues
 
