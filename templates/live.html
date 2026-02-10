@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Robot Mirror - Live Tracking</title>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+
+        .status {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .status.online {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status.offline {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .controls {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 30px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 15px 30px;
+            font-size: 1.1em;
+            font-weight: bold;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            min-width: 200px;
+        }
+
+        button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-start {
+            background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+            color: white;
+        }
+
+        .btn-stop {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+        }
+
+        .streams {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .stream-container {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        .stream-container h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            text-align: center;
+            font-size: 1.5em;
+        }
+
+        .stream-box {
+            width: 100%;
+            aspect-ratio: 4/3;
+            background: #000;
+            border-radius: 10px;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .stream-box img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .stream-placeholder {
+            color: #fff;
+            font-size: 1.2em;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .fps-counter {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            color: #0f0;
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-family: monospace;
+            font-size: 14px;
+        }
+
+        .info-box {
+            background: #e7f3ff;
+            border-left: 4px solid #667eea;
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+        }
+
+        .info-box h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .info-box ul {
+            margin-left: 20px;
+            line-height: 1.8;
+        }
+
+        @media (max-width: 768px) {
+            .streams {
+                grid-template-columns: 1fr;
+            }
+
+            .controls {
+                flex-direction: column;
+            }
+
+            button {
+                width: 100%;
+            }
+        }
+
+        .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top: 4px solid #fff;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🤖 Robot Mirror - Live Tracking</h1>
+        <p class="subtitle">Watch the robot follow your movements in real-time!</p>
+
+        <div id="status" class="status offline">
+            <div class="spinner" style="margin: 0 auto;"></div>
+            <p>Connecting to server...</p>
+        </div>
+
+        <div class="info-box">
+            <h3>📝 How to Use</h3>
+            <ul>
+                <li><strong>Click "Start Webcam"</strong> to see your camera feed</li>
+                <li><strong>Click "Start Robot"</strong> to see the robot mirror</li>
+                <li><strong>Move around</strong> and watch the robot follow! (Demo mode: waving animation)</li>
+                <li><strong>Click Stop buttons</strong> to pause streams</li>
+            </ul>
+        </div>
+
+        <div class="controls">
+            <button id="startWebcamBtn" class="btn-start" onclick="startWebcam()">
+                🎥 Start Webcam
+            </button>
+            <button id="stopWebcamBtn" class="btn-stop" onclick="stopWebcam()" disabled>
+                ⏸️ Stop Webcam
+            </button>
+            <button id="startRobotBtn" class="btn-start" onclick="startRobot()">
+                🤖 Start Robot
+            </button>
+            <button id="stopRobotBtn" class="btn-stop" onclick="stopRobot()" disabled>
+                ⏸️ Stop Robot
+            </button>
+        </div>
+
+        <div class="streams">
+            <div class="stream-container">
+                <h2>📹 Your Webcam</h2>
+                <div class="stream-box" id="webcamBox">
+                    <div class="stream-placeholder">Webcam not started</div>
+                    <img id="webcamStream" style="display: none;">
+                    <div class="fps-counter" id="webcamFps" style="display: none;">0 FPS</div>
+                </div>
+            </div>
+
+            <div class="stream-container">
+                <h2>🤖 Robot Mirror</h2>
+                <div class="stream-box" id="robotBox">
+                    <div class="stream-placeholder">Robot not started</div>
+                    <img id="robotStream" style="display: none;">
+                    <div class="fps-counter" id="robotFps" style="display: none;">0 FPS</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize Socket.IO
+        const socket = io();
+
+        // FPS tracking
+        let webcamFrameCount = 0;
+        let robotFrameCount = 0;
+        let lastFpsUpdate = Date.now();
+
+        // Connection status
+        socket.on('connect', () => {
+            console.log('Connected to server');
+            document.getElementById('status').className = 'status online';
+            document.getElementById('status').innerHTML = '<p>✅ Connected - Ready to start</p>';
+        });
+
+        socket.on('disconnect', () => {
+            console.log('Disconnected from server');
+            document.getElementById('status').className = 'status offline';
+            document.getElementById('status').innerHTML = '<p>❌ Disconnected - Refresh page to reconnect</p>';
+        });
+
+        socket.on('status', (data) => {
+            console.log('Server status:', data);
+            document.getElementById('status').className = 'status online';
+            document.getElementById('status').innerHTML = `
+                <p>✅ Connected | Mode: ${data.mode} | FPS: ${data.fps} | Resolution: ${data.resolution}</p>
+            `;
+        });
+
+        // Webcam controls
+        function startWebcam() {
+            console.log('Starting webcam...');
+            socket.emit('start_webcam');
+            document.getElementById('startWebcamBtn').disabled = true;
+            document.getElementById('stopWebcamBtn').disabled = false;
+        }
+
+        function stopWebcam() {
+            console.log('Stopping webcam...');
+            socket.emit('stop_webcam');
+            document.getElementById('startWebcamBtn').disabled = false;
+            document.getElementById('stopWebcamBtn').disabled = true;
+            document.getElementById('webcamStream').style.display = 'none';
+            document.getElementById('webcamFps').style.display = 'none';
+            document.getElementById('webcamBox').querySelector('.stream-placeholder').style.display = 'block';
+        }
+
+        // Robot controls
+        function startRobot() {
+            console.log('Starting robot...');
+            socket.emit('start_robot');
+            document.getElementById('startRobotBtn').disabled = true;
+            document.getElementById('stopRobotBtn').disabled = false;
+        }
+
+        function stopRobot() {
+            console.log('Stopping robot...');
+            socket.emit('stop_robot');
+            document.getElementById('startRobotBtn').disabled = false;
+            document.getElementById('stopRobotBtn').disabled = true;
+            document.getElementById('robotStream').style.display = 'none';
+            document.getElementById('robotFps').style.display = 'none';
+            document.getElementById('robotBox').querySelector('.stream-placeholder').style.display = 'block';
+        }
+
+        // Webcam frame handler
+        socket.on('webcam_frame', (data) => {
+            const img = document.getElementById('webcamStream');
+            img.src = data.frame;
+            img.style.display = 'block';
+            document.getElementById('webcamBox').querySelector('.stream-placeholder').style.display = 'none';
+            document.getElementById('webcamFps').style.display = 'block';
+
+            webcamFrameCount++;
+            updateFps();
+        });
+
+        // Robot frame handler
+        socket.on('robot_frame', (data) => {
+            const img = document.getElementById('robotStream');
+            img.src = data.frame;
+            img.style.display = 'block';
+            document.getElementById('robotBox').querySelector('.stream-placeholder').style.display = 'none';
+            document.getElementById('robotFps').style.display = 'block';
+
+            robotFrameCount++;
+            updateFps();
+        });
+
+        // Error handler
+        socket.on('webcam_error', (data) => {
+            alert('Webcam Error: ' + data.error);
+            stopWebcam();
+        });
+
+        // Update FPS counters
+        function updateFps() {
+            const now = Date.now();
+            const elapsed = (now - lastFpsUpdate) / 1000;
+
+            if (elapsed >= 1.0) {
+                const webcamFps = Math.round(webcamFrameCount / elapsed);
+                const robotFps = Math.round(robotFrameCount / elapsed);
+
+                document.getElementById('webcamFps').textContent = webcamFps + ' FPS';
+                document.getElementById('robotFps').textContent = robotFps + ' FPS';
+
+                webcamFrameCount = 0;
+                robotFrameCount = 0;
+                lastFpsUpdate = now;
+            }
+        }
+
+        // Update FPS every second
+        setInterval(updateFps, 1000);
+    </script>
+</body>
+</html>
