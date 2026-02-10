@@ -328,7 +328,7 @@
                 console.log('✓ Pose detection ready! Robot will now COPY YOUR MOVEMENTS!');
 
                 // Update status to show real tracking is active
-                document.getElementById('status').innerHTML += '<br>🎯 REAL POSE TRACKING ACTIVE!';
+                document.getElementById('status').innerHTML += '<br><strong style="color: #28a745;">🎯 REAL POSE TRACKING ACTIVE - Robot will copy your LIVE movements!</strong>';
 
             } catch (error) {
                 console.error('Failed to initialize pose detection:', error);
@@ -363,6 +363,16 @@
                     });
 
                     lastPoseData = landmarks;
+
+                    // Debug: Log first few coordinates to verify detection
+                    if (Math.random() < 0.1) {  // Only log 10% of frames to avoid spam
+                        console.log('📤 Sending LIVE pose data:', {
+                            landmarks: landmarks.length,
+                            nose: `(${landmarks[0][1].toFixed(2)}, ${landmarks[0][2].toFixed(2)})`,
+                            leftWrist: `(${landmarks[15][1].toFixed(2)}, ${landmarks[15][2].toFixed(2)})`,
+                            rightWrist: `(${landmarks[16][1].toFixed(2)}, ${landmarks[16][2].toFixed(2)})`
+                        });
+                    }
                 }
             } catch (error) {
                 console.error('Pose detection error:', error);

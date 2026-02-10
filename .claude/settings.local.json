@@ -1,0 +1,37 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git add:*)",
+      "Bash(git commit -m \"$\\(cat <<''EOF''\nAdd main robot mirror application with pose tracking\n\n- Implement PoseTracker class using MediaPipe for real-time pose detection\n- Implement RobotRenderer class using Pygame for stick-figure visualization\n- Add complete pose landmark detection for arms, legs, torso, and head\n- Include mirror effect for natural user experience\n- Add colored body parts \\(blue torso, green arms, red legs, orange head\\)\n\nCo-Authored-By: Claude Sonnet 4.5 <noreply@anthropic.com>\nEOF\n\\)\")",
+      "Bash(git commit -m \"$\\(cat <<''EOF''\nAdd project dependencies in requirements.txt\n\n- opencv-python for webcam capture and video processing\n- mediapipe for pose detection and landmark tracking\n- pygame for robot rendering and graphics\n- numpy for numerical operations\n\nCo-Authored-By: Claude Sonnet 4.5 <noreply@anthropic.com>\nEOF\n\\)\")",
+      "Bash(git commit -m \"$\\(cat <<''EOF''\nAdd comprehensive Makefile for project management\n\n- Add help target with formatted output showing all commands\n- Add setup targets: venv, install\n- Add running targets: run, run-direct\n- Add development targets: format, lint, check\n- Add cleanup targets: clean, clean-all\n- Add information targets: info, deps\n- Include color-coded output for better readability\n- Add virtual environment management\n\nCo-Authored-By: Claude Sonnet 4.5 <noreply@anthropic.com>\nEOF\n\\)\")",
+      "Bash(git commit -m \"$\\(cat <<''EOF''\nAdd comprehensive README with documentation\n\n- Add project overview and features\n- Include detailed setup instructions\n- Document all Makefile commands\n- Explain how pose tracking and rendering work\n- Add troubleshooting section for common issues\n- Include customization options\n- Document project structure and technical details\n- Add usage examples and tips\n\nCo-Authored-By: Claude Sonnet 4.5 <noreply@anthropic.com>\nEOF\n\\)\")",
+      "Bash(git commit -m \"$\\(cat <<''EOF''\nAdd .gitignore for Python project\n\n- Exclude virtual environment directories\n- Ignore Python cache and bytecode files\n- Exclude distribution and build artifacts\n- Ignore IDE and editor files\n- Exclude OS-specific files\n- Ignore log files\n\nCo-Authored-By: Claude Sonnet 4.5 <noreply@anthropic.com>\nEOF\n\\)\")",
+      "Bash(make:*)",
+      "Bash(python3 -m pip install:*)",
+      "Bash(python3 -m venv:*)",
+      "Bash(venv/bin/pip install:*)",
+      "Bash(venv/bin/pylint robot_mirror.py)",
+      "Bash(git commit:*)",
+      "Bash(python3 -m py_compile:*)",
+      "Bash(venv/bin/pip show:*)",
+      "Bash(venv/bin/python:*)",
+      "Bash(venv/bin/pip search:*)",
+      "Bash(venv/bin/pip:*)",
+      "Bash(venv/bin/pylint:*)",
+      "Bash(tree:*)",
+      "Bash(python3:*)",
+      "Bash(curl:*)",
+      "Bash(kill:*)",
+      "Bash(lsof:*)",
+      "Bash(netstat:*)",
+      "Bash(ss:*)",
+      "Bash(source:*)",
+      "Bash(timeout 5 python:*)",
+      "Bash(xargs:*)",
+      "Bash(chmod:*)",
+      "Bash(python:*)",
+      "Bash(mkcert:*)"
+    ]
+  }
+}

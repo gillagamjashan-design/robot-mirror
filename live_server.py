@@ -401,8 +401,8 @@ def handle_pose_data(data):
     landmarks = data.get('landmarks')
     if landmarks and len(landmarks) > 0:
         LATEST_POSE = landmarks
-        # Uncomment for debugging:
-        # print(f"✓ Received pose with {len(LATEST_POSE)} landmarks")
+        # Debug: Uncomment to see pose updates
+        print(f"📡 Received LIVE pose data: {len(LATEST_POSE)} landmarks [timestamp: {data.get('timestamp', 'N/A')}]")
 
 
 @socketio.on('start_robot')
@@ -410,6 +410,10 @@ def handle_start_robot():
     """Start robot mirroring with REAL POSE TRACKING."""
     global ROBOT_ACTIVE, LATEST_POSE
     ROBOT_ACTIVE = True
+
+    # CRITICAL: Reset pose data to prevent using old cached poses
+    LATEST_POSE = None
+    print("🔄 Cleared old pose data - waiting for LIVE poses from webcam...")
 
     pose_gen = LivePoseGenerator()  # Fallback for demo mode
     renderer = RobotRenderer()
