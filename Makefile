@@ -59,13 +59,25 @@ web-direct: ## Run web server without virtual environment
 	@echo "$(YELLOW)Open http://localhost:5000 in your browser$(NC)"
 	@$(PYTHON) web_server.py
 
-live: check-venv ## Run the LIVE tracking server (real-time webcam)
-	@echo "$(BLUE)Starting Robot Mirror Live Tracking Server...$(NC)"
+live: check-venv ## Run the LIVE tracking server (real-time webcam, HTTP mode)
+	@echo "$(BLUE)Starting Robot Mirror Live Tracking Server (HTTP)...$(NC)"
 	@echo "$(GREEN)✨ Real-time webcam streaming with robot mirroring$(NC)"
 	@echo "$(YELLOW)Server will auto-select an available port if 5000 is busy$(NC)"
+	@echo "$(RED)⚠️  Camera access from network devices requires HTTPS$(NC)"
+	@echo "$(YELLOW)For network access, use: make live-https$(NC)"
 	@$(PYTHON_VENV) live_server.py
 
-live-direct: ## Run live server without virtual environment
+live-https: check-venv ## Run the LIVE tracking server with HTTPS (⭐ RECOMMENDED for network access)
+	@echo "$(BLUE)Starting Robot Mirror Live Tracking Server (HTTPS)...$(NC)"
+	@echo "$(GREEN)✨ HTTPS enabled - Camera works from any device on network$(NC)"
+	@echo "$(YELLOW)Server will auto-select an available port if 5000 is busy$(NC)"
+	@$(PYTHON_VENV) live_server.py --https
+
+setup-ssl: check-venv ## Generate SSL certificates for HTTPS
+	@echo "$(BLUE)Generating SSL certificates...$(NC)"
+	@$(PYTHON_VENV) generate_ssl_cert.py
+
+live-direct: ## Run live server without virtual environment (HTTP)
 	@echo "$(BLUE)Starting Robot Mirror Live Tracking Server (system Python)...$(NC)"
 	@echo "$(GREEN)✨ Real-time webcam streaming with robot mirroring$(NC)"
 	@echo "$(YELLOW)Server will auto-select an available port if 5000 is busy$(NC)"
@@ -80,7 +92,18 @@ live-port: check-venv ## Run live server on custom port (usage: make live-port P
 	@echo "$(BLUE)Starting Robot Mirror Live Tracking Server on port $(PORT)...$(NC)"
 	@echo "$(GREEN)✨ Real-time webcam streaming with robot mirroring$(NC)"
 	@echo "$(YELLOW)Open http://localhost:$(PORT) in your browser$(NC)"
-	@FLASK_PORT=$(PORT) $(PYTHON_VENV) live_server.py
+	@$(PYTHON_VENV) live_server.py --port $(PORT)
+
+live-port-https: check-venv ## Run live server on custom port with HTTPS (usage: make live-port-https PORT=8443)
+	@if [ -z "$(PORT)" ]; then \
+		echo "$(RED)Error: PORT not specified$(NC)"; \
+		echo "$(YELLOW)Usage: make live-port-https PORT=8443$(NC)"; \
+		exit 1; \
+	fi
+	@echo "$(BLUE)Starting Robot Mirror Live Tracking Server on port $(PORT) (HTTPS)...$(NC)"
+	@echo "$(GREEN)✨ HTTPS enabled - Camera works from any device on network$(NC)"
+	@echo "$(YELLOW)Open https://localhost:$(PORT) in your browser$(NC)"
+	@$(PYTHON_VENV) live_server.py --https --port $(PORT)
 
 kill-port: ## Kill process using port 5000 (or custom: make kill-port PORT=5000)
 	@PORT=$${PORT:-5000}; \
