@@ -207,10 +207,13 @@ make help
 |---------|-------------|
 | `make help` | Display all available commands |
 | `make install` | Install dependencies and set up virtual environment |
-| `make live` | **⭐ Run the live tracking server (real-time)** |
+| `make live` | **⭐ Run the live tracking server (auto-selects available port)** |
+| `make live-port PORT=8080` | Run live server on a specific port |
 | `make web` | Run the web server application (video upload/download) |
 | `make network-ip` | Show network IP for remote access |
 | `make run` | Run the desktop mirror application |
+| `make kill-port [PORT=5000]` | Kill process using a port |
+| `make check-port [PORT=5000]` | Check what's using a port |
 | `make clean` | Remove Python cache files |
 | `make clean-videos` | Remove uploaded and generated videos |
 | `make clean-all` | Remove cache files, videos, and virtual environment |
@@ -372,6 +375,42 @@ The server provides:
   ```python
   self.cap = cv2.VideoCapture(1)  # Try 1, 2, 3, etc.
   ```
+
+### Port Conflict Issues
+
+**Problem**: "Address already in use" or "Port 5000 is in use" error
+
+**Solutions**:
+
+The server now automatically handles port conflicts! It will:
+1. ✅ Detect if port 5000 is in use
+2. ✅ Automatically find and use the next available port (5001, 5002, etc.)
+3. ✅ Display the actual port being used
+
+**Manual options if needed:**
+```bash
+# Check what's using port 5000
+make check-port
+
+# Kill the process using port 5000
+make kill-port
+
+# Or manually specify a different port
+make live-port PORT=8080
+
+# Or use environment variable
+FLASK_PORT=8080 make live
+```
+
+**To find what's using a port manually:**
+```bash
+lsof -i :5000
+```
+
+**To kill a specific process:**
+```bash
+kill -9 <PID>
+```
 
 ### Performance Issues
 
