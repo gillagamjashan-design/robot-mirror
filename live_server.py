@@ -1,0 +1,369 @@
+#!/usr/bin/env python3
+"""
+Robot Mirror Live Server
+Real-time webcam tracking with robot mirroring using WebSocket streaming.
+"""
+
+import socket
+import time
+import math
+import base64
+from io import BytesIO
+
+import cv2
+import numpy as np
+from flask import Flask, render_template
+from flask_socketio import SocketIO, emit
+from flask_cors import CORS
+from PIL import Image
+
+# Initialize Flask app
+app = Flask(__name__)
+app.config['SECRET_KEY'] = 'robot-mirror-secret!'
+CORS(app)
+socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading')
+
+# Configuration
+FPS = 30
+FRAME_WIDTH = 640
+FRAME_HEIGHT = 480
+
+# Global state
+webcam_active = False
+robot_active = False
+
+
+class LivePoseGenerator:
+    """Generates real-time animated poses for demo mode."""
+
+    def __init__(self):
+        """Initialize pose generator."""
+        self.frame_count = 0
+        self.start_time = time.time()
+
+    def generate_pose(self) -> list:
+        """
+        Generate a single pose frame based on current time.
+
+        Returns:
+            List of landmarks in format [id, x, y, z]
+        """
+        # Use time-based animation for smooth real-time movement
+        elapsed = time.time() - self.start_time
+        angle = elapsed * math.pi  # Oscillate over time
+
+        center_x, center_y = FRAME_WIDTH // 2, FRAME_HEIGHT // 2
+        pose = []
+
+        # Head (landmarks 0-10)
+        head_y = center_y - 100
+        for i in range(11):
+            pose.append([i, center_x, head_y, 0])
+
+        # Shoulders (11, 12)
+        shoulder_width = 80
+        pose.append([11, center_x - shoulder_width, center_y, 0])
+        pose.append([12, center_x + shoulder_width, center_y, 0])
+
+        # Elbows (13, 14) - animated waving
+        wave_amplitude = 60
+        elbow_offset = wave_amplitude * math.sin(angle)
+        pose.append([13, center_x - shoulder_width - 40, center_y + 60 + elbow_offset, 0])
+        pose.append([14, center_x + shoulder_width + 40, center_y + 60 - elbow_offset, 0])
+
+        # Wrists (15, 16) - animated waving
+        wrist_offset = wave_amplitude * 1.5 * math.sin(angle)
+        pose.append([15, center_x - shoulder_width - 40, center_y + 120 + wrist_offset, 0])
+        pose.append([16, center_x + shoulder_width + 40, center_y + 120 - wrist_offset, 0])
+
+        # Fill remaining hand landmarks (17-22)
+        for i in range(17, 23):
+            pose.append([i, center_x, center_y, 0])
+
+        # Hips (23, 24)
+        hip_width = 60
+        hip_y = center_y + 100
+        pose.append([23, center_x - hip_width, hip_y, 0])
+        pose.append([24, center_x + hip_width, hip_y, 0])
+
+        # Knees (25, 26)
+        pose.append([25, center_x - hip_width, hip_y + 80, 0])
+        pose.append([26, center_x + hip_width, hip_y + 80, 0])
+
+        # Ankles (27, 28)
+        pose.append([27, center_x - hip_width, hip_y + 160, 0])
+        pose.append([28, center_x + hip_width, hip_y + 160, 0])
+
+        # Feet (29-32)
+        for i in range(29, 33):
+            pose.append([i, center_x, hip_y + 170, 0])
+
+        self.frame_count += 1
+        return pose
+
+
+class RobotRenderer:
+    """Renders robot stick figure from pose landmarks."""
+
+    # Pose landmark indices
+    class Landmark:
+        """Pose landmark indices."""
+        NOSE = 0
+        LEFT_EYE = 2
+        RIGHT_EYE = 5
+        LEFT_EAR = 7
+        RIGHT_EAR = 8
+        LEFT_SHOULDER = 11
+        RIGHT_SHOULDER = 12
+        LEFT_ELBOW = 13
+        RIGHT_ELBOW = 14
+        LEFT_WRIST = 15
+        RIGHT_WRIST = 16
+        LEFT_HIP = 23
+        RIGHT_HIP = 24
+        LEFT_KNEE = 25
+        RIGHT_KNEE = 26
+        LEFT_ANKLE = 27
+        RIGHT_ANKLE = 28
+
+    def __init__(self, width: int = FRAME_WIDTH, height: int = FRAME_HEIGHT):
+        """Initialize robot renderer."""
+        self.width = width
+        self.height = height
+
+        # Colors (BGR for OpenCV)
+        self.white = (255, 255, 255)
+        self.black = (0, 0, 0)
+        self.green = (0, 255, 0)
+        self.blue = (255, 150, 100)
+        self.red = (100, 100, 255)
+        self.orange = (0, 165, 255)
+
+        # Body connections
+        self.connections = [
+            # Head
+            (self.Landmark.NOSE, self.Landmark.LEFT_EYE, self.orange, 4),
+            (self.Landmark.NOSE, self.Landmark.RIGHT_EYE, self.orange, 4),
+            (self.Landmark.LEFT_EYE, self.Landmark.LEFT_EAR, self.orange, 4),
+            (self.Landmark.RIGHT_EYE, self.Landmark.RIGHT_EAR, self.orange, 4),
+            # Torso
+            (self.Landmark.LEFT_SHOULDER, self.Landmark.RIGHT_SHOULDER, self.blue, 8),
+            (self.Landmark.LEFT_SHOULDER, self.Landmark.LEFT_HIP, self.blue, 6),
+            (self.Landmark.RIGHT_SHOULDER, self.Landmark.RIGHT_HIP, self.blue, 6),
+            (self.Landmark.LEFT_HIP, self.Landmark.RIGHT_HIP, self.blue, 8),
+            # Arms
+            (self.Landmark.LEFT_SHOULDER, self.Landmark.LEFT_ELBOW, self.green, 5),
+            (self.Landmark.LEFT_ELBOW, self.Landmark.LEFT_WRIST, self.green, 5),
+            (self.Landmark.RIGHT_SHOULDER, self.Landmark.RIGHT_ELBOW, self.green, 5),
+            (self.Landmark.RIGHT_ELBOW, self.Landmark.RIGHT_WRIST, self.green, 5),
+            # Legs
+            (self.Landmark.LEFT_HIP, self.Landmark.LEFT_KNEE, self.red, 5),
+            (self.Landmark.LEFT_KNEE, self.Landmark.LEFT_ANKLE, self.red, 5),
+            (self.Landmark.RIGHT_HIP, self.Landmark.RIGHT_KNEE, self.red, 5),
+            (self.Landmark.RIGHT_KNEE, self.Landmark.RIGHT_ANKLE, self.red, 5),
+        ]
+
+        # Joints to draw
+        self.joints = [
+            self.Landmark.NOSE, self.Landmark.LEFT_SHOULDER, self.Landmark.RIGHT_SHOULDER,
+            self.Landmark.LEFT_ELBOW, self.Landmark.RIGHT_ELBOW,
+            self.Landmark.LEFT_WRIST, self.Landmark.RIGHT_WRIST,
+            self.Landmark.LEFT_HIP, self.Landmark.RIGHT_HIP,
+            self.Landmark.LEFT_KNEE, self.Landmark.RIGHT_KNEE,
+            self.Landmark.LEFT_ANKLE, self.Landmark.RIGHT_ANKLE,
+        ]
+
+    def get_position(self, landmark) -> tuple:
+        """Convert landmark to screen coordinates."""
+        if len(landmark) == 4:
+            x_coord, y_coord = landmark[1], landmark[2]
+        else:
+            x_coord, y_coord = landmark[0], landmark[1]
+
+        # Flip for mirror effect
+        x_pos = int((FRAME_WIDTH - x_coord))
+        y_pos = int(y_coord)
+
+        return (x_pos, y_pos)
+
+    def render_frame(self, landmarks) -> np.ndarray:
+        """Render a single robot frame."""
+        frame = np.zeros((self.height, self.width, 3), dtype=np.uint8)
+
+        if not landmarks or len(landmarks) == 0:
+            cv2.putText(frame, "Initializing...", (200, 240),
+                       cv2.FONT_HERSHEY_SIMPLEX, 1, self.white, 2)
+            return frame
+
+        # Draw connections
+        for start_idx, end_idx, color, thickness in self.connections:
+            if start_idx < len(landmarks) and end_idx < len(landmarks):
+                start_pos = self.get_position(landmarks[start_idx])
+                end_pos = self.get_position(landmarks[end_idx])
+                cv2.line(frame, start_pos, end_pos, color, thickness)
+
+        # Draw joints
+        for joint_idx in self.joints:
+            if joint_idx < len(landmarks):
+                pos = self.get_position(landmarks[joint_idx])
+                cv2.circle(frame, pos, 8, self.white, -1)
+                cv2.circle(frame, pos, 6, self.orange, -1)
+
+        return frame
+
+
+def get_local_ip():
+    """Get the local IP address of this machine."""
+    try:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.connect(("8.8.8.8", 80))
+        local_ip = sock.getsockname()[0]
+        sock.close()
+        return local_ip
+    except OSError:
+        return "127.0.0.1"
+
+
+def frame_to_base64(frame: np.ndarray) -> str:
+    """Convert OpenCV frame to base64 encoded JPEG."""
+    _, buffer = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 85])
+    jpg_as_text = base64.b64encode(buffer).decode('utf-8')
+    return f"data:image/jpeg;base64,{jpg_as_text}"
+
+
+@app.route('/')
+def index():
+    """Render main page."""
+    return render_template('live.html')
+
+
+@socketio.on('start_webcam')
+def handle_start_webcam():
+    """Start webcam streaming."""
+    global webcam_active
+    webcam_active = True
+
+    cap = cv2.VideoCapture(0)
+    if not cap.isOpened():
+        emit('webcam_error', {'error': 'Could not open webcam'})
+        return
+
+    cap.set(cv2.CAP_PROP_FRAME_WIDTH, FRAME_WIDTH)
+    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, FRAME_HEIGHT)
+    cap.set(cv2.CAP_PROP_FPS, FPS)
+
+    print("Webcam streaming started")
+
+    while webcam_active:
+        ret, frame = cap.read()
+        if not ret:
+            break
+
+        # Flip frame for mirror effect
+        frame = cv2.flip(frame, 1)
+
+        # Convert to base64 and send
+        frame_data = frame_to_base64(frame)
+        socketio.emit('webcam_frame', {'frame': frame_data})
+
+        # Control frame rate
+        socketio.sleep(1 / FPS)
+
+    cap.release()
+    print("Webcam streaming stopped")
+
+
+@socketio.on('stop_webcam')
+def handle_stop_webcam():
+    """Stop webcam streaming."""
+    global webcam_active
+    webcam_active = False
+    print("Webcam stop requested")
+
+
+@socketio.on('start_robot')
+def handle_start_robot():
+    """Start robot mirroring."""
+    global robot_active
+    robot_active = True
+
+    pose_gen = LivePoseGenerator()
+    renderer = RobotRenderer()
+
+    print("Robot streaming started (demo mode)")
+
+    while robot_active:
+        # Generate pose
+        pose = pose_gen.generate_pose()
+
+        # Render robot
+        robot_frame = renderer.render_frame(pose)
+
+        # Convert to base64 and send
+        frame_data = frame_to_base64(robot_frame)
+        socketio.emit('robot_frame', {'frame': frame_data})
+
+        # Control frame rate
+        socketio.sleep(1 / FPS)
+
+    print("Robot streaming stopped")
+
+
+@socketio.on('stop_robot')
+def handle_stop_robot():
+    """Stop robot mirroring."""
+    global robot_active
+    robot_active = False
+    print("Robot stop requested")
+
+
+@socketio.on('connect')
+def handle_connect():
+    """Handle client connection."""
+    print("Client connected")
+    emit('status', {
+        'connected': True,
+        'mode': 'demo',
+        'fps': FPS,
+        'resolution': f"{FRAME_WIDTH}x{FRAME_HEIGHT}"
+    })
+
+
+@socketio.on('disconnect')
+def handle_disconnect():
+    """Handle client disconnection."""
+    global webcam_active, robot_active
+    webcam_active = False
+    robot_active = False
+    print("Client disconnected")
+
+
+def main():
+    """Start the live tracking server."""
+    local_ip = get_local_ip()
+
+    print("=" * 70)
+    print("🤖 Robot Mirror Live Tracking Server")
+    print("=" * 70)
+    print(f"\n⚡ Real-time mode: Demo animation (Python 3.13 compatible)")
+    print(f"🎥 Frame rate: {FPS} FPS")
+    print(f"📐 Resolution: {FRAME_WIDTH}x{FRAME_HEIGHT}")
+    print("\n" + "=" * 70)
+    print("🌐 Access the live interface from:")
+    print("=" * 70)
+    print("\n  On this computer:")
+    print("    → http://localhost:5000")
+    print("    → http://127.0.0.1:5000")
+    print(f"\n  From other devices on your network:")
+    print(f"    → http://{local_ip}:5000")
+    print("\n" + "=" * 70)
+    print("\n💡 Tip: Robot uses demo animation (waving arms)")
+    print("💡 Tip: For real pose tracking, use Python 3.11 with MediaPipe")
+    print("💡 Tip: Press Ctrl+C to stop the server")
+    print("=" * 70 + "\n")
+
+    socketio.run(app, host='0.0.0.0', port=5000, debug=False, allow_unsafe_werkzeug=True)
+
+
+if __name__ == '__main__':
+    main()
