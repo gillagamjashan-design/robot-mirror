@@ -167,6 +167,104 @@ If you don't install mkcert, the server will use self-signed certificates. You'l
 - 💡 Use mkcert for **NO security warnings**: `make install-mkcert && make setup-ssl`
 - If you denied camera access, click the camera icon in browser's address bar → "Allow" → refresh
 
+---
+
+#### Special Setup: Windows 11 Server + Remote Client
+
+**If your SERVER runs on Windows 11 and you're accessing from ANOTHER computer (Linux, Mac, or another Windows machine):**
+
+##### **On Windows 11 Server:**
+
+1. **Install mkcert** (open PowerShell as Admin):
+   ```powershell
+   # Easiest method - winget (built into Windows 11):
+   winget install FiloSottile.mkcert
+
+   # Or use Chocolatey:
+   choco install mkcert
+   ```
+
+2. **Install CA and generate certificates:**
+   ```powershell
+   # Install Certificate Authority
+   mkcert -install
+
+   # Navigate to project
+   cd C:\path\to\robot_movement-copy
+
+   # Generate trusted certificates
+   python generate_ssl_cert.py
+   ```
+
+3. **Get your Windows IP address:**
+   ```powershell
+   ipconfig
+   ```
+   Look for `IPv4 Address` (e.g., `192.168.1.100`) - write this down!
+
+4. **Share the CA certificate** (new PowerShell window):
+   ```powershell
+   cd $env:LOCALAPPDATA\mkcert
+   python -m http.server 8000
+   ```
+   Keep this window open.
+
+5. **Start the HTTPS server** (another PowerShell window):
+   ```powershell
+   cd C:\path\to\robot_movement-copy
+   python live_server.py --https
+   ```
+
+##### **On Client Computer (Linux/Mac/Windows):**
+
+1. **Download CA certificate from Windows server:**
+   ```bash
+   # Replace 192.168.1.100 with YOUR Windows IP
+   wget http://192.168.1.100:8000/rootCA.pem
+   ```
+
+2. **Install CA certificate:**
+
+   **Linux:**
+   ```bash
+   sudo mkdir -p /usr/local/share/ca-certificates
+   sudo cp rootCA.pem /usr/local/share/ca-certificates/mkcert-ca.crt
+   sudo update-ca-certificates
+
+   # For Firefox/Norton browsers:
+   certutil -d sql:$HOME/.pki/nssdb -A -t "C,," -n "mkcert" -i rootCA.pem
+   ```
+
+   **macOS:**
+   ```bash
+   sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain rootCA.pem
+   ```
+
+   **Windows (as Admin):**
+   ```powershell
+   Import-Certificate -FilePath rootCA.pem -CertStoreLocation Cert:\CurrentUser\Root
+   ```
+
+3. **Access the server:**
+   ```bash
+   # Open browser and go to (use YOUR Windows IP):
+   https://192.168.1.100:5000
+   ```
+
+4. **Expected result:**
+   - ✅ **NO security warnings!**
+   - ✅ Lock icon 🔒 in address bar
+   - ✅ Camera permissions work perfectly
+
+**Troubleshooting Windows Setup:**
+
+- **"mkcert: command not found"**: Restart PowerShell or use full path: `C:\ProgramData\chocolatey\bin\mkcert.exe`
+- **Can't download rootCA.pem**: Check Windows Firewall - allow port 8000 or temporarily disable
+- **Still get warnings**: Restart browser completely after installing CA certificate
+- **VNC access issues**: Make sure both computers are on the same network
+
+---
+
 #### Option B: Web Application (For Video Upload/Download)
 
 Start the web server:
@@ -516,6 +614,105 @@ make live
 - Browser security policy blocks camera/microphone on HTTP connections
 - Exception: localhost/127.0.0.1 (HTTP allowed for local development)
 - Network access requires HTTPS (phones, tablets, other computers)
+
+### Windows 11 Setup Issues
+
+**Problem**: Installing mkcert or setting up HTTPS on Windows 11
+
+**Common Issues and Solutions:**
+
+#### Issue 1: "mkcert: command not found" on Windows
+
+**Solutions:**
+```powershell
+# Method 1: Use winget (built into Windows 11)
+winget install FiloSottile.mkcert
+
+# Method 2: Use Chocolatey
+choco install mkcert
+
+# Method 3: Manual download
+Invoke-WebRequest -Uri "https://github.com/FiloSottile/mkcert/releases/download/v1.4.4/mkcert-v1.4.4-windows-amd64.exe" -OutFile "$env:USERPROFILE\Downloads\mkcert.exe"
+Move-Item "$env:USERPROFILE\Downloads\mkcert.exe" "C:\Windows\System32\mkcert.exe"
+
+# Verify
+mkcert -version
+```
+
+#### Issue 2: "Python: command not found" on Windows
+
+**Solutions:**
+```powershell
+# Use py instead of python
+py generate_ssl_cert.py
+py live_server.py --https
+
+# Or install Python
+winget install Python.Python.3.12
+```
+
+#### Issue 3: Can't download rootCA.pem from Windows server
+
+**Solutions:**
+
+**A. Allow port 8000 in Windows Firewall:**
+```powershell
+# Open PowerShell as Admin
+netsh advfirewall firewall add rule name="Python HTTP Server" dir=in action=allow protocol=TCP localport=8000
+```
+
+**B. Or temporarily disable firewall for testing:**
+- Windows Settings → Privacy & Security → Windows Security
+- Firewall & network protection → Turn off (not recommended for long-term)
+
+**C. Copy via network share or USB drive instead**
+
+#### Issue 4: "Access Denied" when installing mkcert
+
+**Solution:**
+- Right-click PowerShell → "Run as Administrator"
+- Or right-click Windows Terminal → "Run as Administrator"
+
+#### Issue 5: Cross-platform access (Windows server → Linux/Mac client)
+
+**Complete setup:**
+
+1. **On Windows server** (PowerShell as Admin):
+   ```powershell
+   winget install FiloSottile.mkcert
+   mkcert -install
+   cd C:\path\to\robot_movement-copy
+   python generate_ssl_cert.py
+   ```
+
+2. **Share CA** (new PowerShell window):
+   ```powershell
+   cd $env:LOCALAPPDATA\mkcert
+   python -m http.server 8000
+   ```
+
+3. **Start server** (another PowerShell window):
+   ```powershell
+   cd C:\path\to\robot_movement-copy
+   python live_server.py --https
+   ```
+
+4. **Get Windows IP:**
+   ```powershell
+   ipconfig | findstr IPv4
+   ```
+
+5. **On Linux/Mac client:**
+   ```bash
+   wget http://WINDOWS_IP:8000/rootCA.pem
+   sudo cp rootCA.pem /usr/local/share/ca-certificates/mkcert-ca.crt
+   sudo update-ca-certificates
+   ```
+
+6. **Access:**
+   ```bash
+   firefox https://WINDOWS_IP:5000
+   ```
 
 ### Port Conflict Issues
 
