@@ -9,6 +9,9 @@ import socket
 import time
 import math
 import base64
+import os
+import sys
+import errno
 
 import cv2
 import numpy as np
@@ -26,9 +29,78 @@ socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading')
 FPS = 30
 FRAME_WIDTH = 640
 FRAME_HEIGHT = 480
+DEFAULT_PORT = int(os.environ.get('FLASK_PORT', 5000))
 
 # Global state
 ROBOT_ACTIVE = False
+
+
+def is_port_available(port: int) -> bool:
+    """
+    Check if a port is available for binding.
+
+    Args:
+        port: Port number to check
+
+    Returns:
+        True if port is available, False if in use
+    """
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.settimeout(1)
+    try:
+        sock.bind(('0.0.0.0', port))
+        sock.close()
+        return True
+    except OSError as error:
+        if error.errno == errno.EADDRINUSE:
+            return False
+        raise
+
+
+def find_available_port(start_port: int = 5000, max_attempts: int = 10) -> int:
+    """
+    Find an available port starting from start_port.
+
+    Args:
+        start_port: Port to start searching from
+        max_attempts: Maximum number of ports to try
+
+    Returns:
+        Available port number
+
+    Raises:
+        RuntimeError: If no available port found
+    """
+    for port in range(start_port, start_port + max_attempts):
+        if is_port_available(port):
+            return port
+    raise RuntimeError(f"No available ports found in range {start_port}-{start_port + max_attempts}")
+
+
+def get_process_using_port(port: int) -> str:
+    """
+    Get information about process using a port.
+
+    Args:
+        port: Port number to check
+
+    Returns:
+        String describing the process, or empty string if not found
+    """
+    try:
+        import subprocess
+        result = subprocess.run(
+            ['lsof', '-i', f':{port}', '-t'],
+            capture_output=True,
+            text=True,
+            timeout=2
+        )
+        if result.returncode == 0 and result.stdout.strip():
+            pid = result.stdout.strip()
+            return f"PID {pid}"
+    except (subprocess.TimeoutExpired, FileNotFoundError, subprocess.SubprocessError):
+        pass
+    return "unknown process"
 
 
 class LivePoseGenerator:
@@ -319,27 +391,66 @@ def main():
     """Start the live tracking server."""
     local_ip = get_local_ip()
 
-    print("=" * 70)
+    # Check if default port is available
+    port = DEFAULT_PORT
+    if not is_port_available(port):
+        process_info = get_process_using_port(port)
+        print("\n" + "=" * 70)
+        print("⚠️  PORT CONFLICT DETECTED")
+        print("=" * 70)
+        print(f"\n❌ Port {port} is already in use by {process_info}")
+        print("\n📋 Options to fix this:")
+        print(f"   1. Kill the process: kill $(lsof -ti:{port})")
+        print(f"   2. Use a different port: FLASK_PORT=5001 python {sys.argv[0]}")
+        print("   3. Let me auto-find an available port (recommended)")
+        print("\n" + "=" * 70)
+
+        # Try to find an available port automatically
+        try:
+            port = find_available_port(start_port=port + 1)
+            print(f"\n✅ Auto-selected available port: {port}")
+            print("\n" + "=" * 70)
+        except RuntimeError as error:
+            print(f"\n❌ Error: {error}")
+            print("\nPlease manually stop the process using the port or specify a custom port.")
+            print("=" * 70 + "\n")
+            sys.exit(1)
+
+    print("\n" + "=" * 70)
     print("🤖 Robot Mirror Live Tracking Server")
     print("=" * 70)
     print("\n⚡ Real-time mode: Demo animation (Python 3.13 compatible)")
     print(f"🎥 Frame rate: {FPS} FPS")
     print(f"📐 Resolution: {FRAME_WIDTH}x{FRAME_HEIGHT}")
+    print(f"🔌 Port: {port}")
     print("\n" + "=" * 70)
     print("🌐 Access the live interface from:")
     print("=" * 70)
     print("\n  On this computer:")
-    print("    → http://localhost:5000")
-    print("    → http://127.0.0.1:5000")
+    print(f"    → http://localhost:{port}")
+    print(f"    → http://127.0.0.1:{port}")
     print("\n  From other devices on your network:")
-    print(f"    → http://{local_ip}:5000")
+    print(f"    → http://{local_ip}:{port}")
     print("\n" + "=" * 70)
     print("\n💡 Tip: Robot uses demo animation (waving arms)")
     print("💡 Tip: For real pose tracking, use Python 3.11 with MediaPipe")
     print("💡 Tip: Press Ctrl+C to stop the server")
+    print(f"💡 Tip: To use a specific port, set FLASK_PORT environment variable")
     print("=" * 70 + "\n")
 
-    socketio.run(app, host='0.0.0.0', port=5000, debug=False, allow_unsafe_werkzeug=True)
+    try:
+        socketio.run(app, host='0.0.0.0', port=port, debug=False, allow_unsafe_werkzeug=True)
+    except OSError as error:
+        if error.errno == errno.EADDRINUSE:
+            print("\n" + "=" * 70)
+            print("❌ ERROR: Address already in use")
+            print("=" * 70)
+            print(f"\nPort {port} is in use by another program.")
+            print("Either identify and stop that program, or start the server with a different port.")
+            print(f"\nExample: FLASK_PORT=5001 python {sys.argv[0]}")
+            print("=" * 70 + "\n")
+            sys.exit(1)
+        raise
 
 
 if __name__ == '__main__':
