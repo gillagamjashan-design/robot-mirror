@@ -9,6 +9,8 @@ A body movement tracking application that creates a digital robot twin. Availabl
 ## Features
 
 ### Live Tracking Server (⭐ NEW!)
+- **Automatic Camera Access**: Browser requests camera permission on page load - just click "Allow"
+- **Instant Live Feed**: Webcam starts automatically when permission is granted
 - **Real-Time Streaming**: Live webcam feed with instant robot response
 - **WebSocket Technology**: Ultra-low latency streaming at 30 FPS
 - **Dual View**: Side-by-side webcam and robot displays
@@ -17,6 +19,7 @@ A body movement tracking application that creates a digital robot twin. Availabl
 - **Network Access**: Access from any device on your network
 - **No Recording**: Pure live streaming - no video files
 - **Demo Mode**: Animated waving robot (Python 3.13 compatible)
+- **Cross-Browser Support**: Works on Chrome, Firefox, Edge, and Safari
 
 ### Web Application
 - **Web Interface**: Beautiful responsive web UI accessible from any browser
@@ -101,11 +104,15 @@ http://localhost:5000
 ```
 
 **How to use:**
-1. Click "Start Webcam" to see your live feed
-2. Click "Start Robot" to see the robot mirror
-3. Move around and watch the robot follow in real-time!
-4. Independent controls - start/stop each stream separately
-5. FPS counters show performance
+1. Open the page - your browser will automatically request camera permission
+2. Click "Allow" when prompted for camera access
+3. Your live webcam feed appears automatically
+4. Click "Start Robot" to see the animated robot mirror
+5. Move around and watch the robot follow in real-time!
+6. Use Stop/Start buttons to control each stream independently
+7. FPS counters show real-time performance
+
+**Note:** If you accidentally denied camera access, click the camera icon in your browser's address bar and select "Allow", then refresh the page.
 
 #### Option B: Web Application (For Video Upload/Download)
 
