@@ -16,12 +16,13 @@ A body movement tracking application that creates a digital robot twin. Availabl
 ### Web Application (New!)
 - **Web Interface**: Beautiful responsive web UI accessible from any browser
 - **Video Recording**: Records 10-second videos from server's webcam (if available)
-- **Video Upload**: Upload your own videos (MP4, AVI, MOV, MKV, WebM) - perfect for testing!
-- **Pose Analysis**: Extracts pose data from recorded or uploaded videos
-- **Robot Animation**: Generates robot video that mimics your exact movements
+- **Video Upload**: Upload your own videos (MP4, AVI, MOV, MKV, WebM)
+- **Demo Animation**: Generates robot with animated waving motion (Python 3.13 compatible)
 - **Download Videos**: Download both original and robot animation videos
 - **Network Access**: Access from any device on your local network
 - **No Installation Required**: Just run the server and access from browser
+
+**Note**: Python 3.13 version uses demo mode (preset animations) instead of real pose tracking
 
 ### Color-Coded Body Parts (Both Modes)
 - 🔵 Blue torso
@@ -32,10 +33,24 @@ A body movement tracking application that creates a digital robot twin. Availabl
 ## Requirements
 
 - Python 3.8 or higher (tested with Python 3.13)
-- **Webcam (built-in or external)** - Required for pose detection
+- **Webcam (built-in or external)** - Optional for recording
 - Linux, macOS, or Windows
 
-**Note**: This application requires a working webcam. If you see a "Could not open webcam" error, ensure your camera is connected, not in use by other applications, and has proper permissions.
+## Important Note: Python 3.13 Demo Mode
+
+**This version uses Demo Mode** because:
+- Python 3.13 only has MediaPipe 0.10.30+ (which removed the `solutions` API)
+- The `cvzone` library requires the old MediaPipe API
+- Therefore, real pose detection is **not possible** on Python 3.13
+
+**In Demo Mode:**
+- ✅ Upload any video
+- ✅ Robot generates animated waving motion
+- ✅ All features work (upload, process, download)
+- ⚠️ Robot doesn't copy your actual movements (uses preset animation)
+
+**For Real Pose Detection:**
+Use Python 3.11 or earlier with MediaPipe 0.10.5
 
 ## Quick Start
 
@@ -244,11 +259,12 @@ The server provides:
 | Package | Purpose | Used By |
 |---------|---------|---------|
 | `opencv-python` | Webcam capture and video processing | Both apps |
-| `cvzone` | Simplified pose detection (wrapper for MediaPipe) | Both apps |
 | `pygame` | Graphics rendering and window management | Desktop app |
 | `flask` | Web framework for HTTP server | Web app |
 | `flask-cors` | Cross-origin resource sharing | Web app |
-| `numpy` | Numerical operations (required by cvzone) | Both apps |
+| `numpy` | Numerical operations | Both apps |
+
+**Note**: MediaPipe/cvzone removed due to Python 3.13 incompatibility. Demo mode uses built-in animation generator.
 
 ## Troubleshooting
 
