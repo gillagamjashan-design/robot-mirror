@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Robot Mirror - Live Tracking</title>
     <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.11.0"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection@2.1.0"></script>
     <style>
         * {
             margin: 0;
@@ -282,6 +284,11 @@
         let webcamInterval = null;
         let cameraInitialized = false;
 
+        // Pose detection
+        let poseDetector = null;
+        let poseDetectionEnabled = true;
+        let lastPoseData = null;
+
         // Connection status
         socket.on('connect', () => {
             console.log('Connected to server');
@@ -302,6 +309,65 @@
                 <p>✅ Connected | Mode: ${data.mode} | FPS: ${data.fps} | Resolution: ${data.resolution}</p>
             `;
         });
+
+        // Initialize pose detection
+        async function initializePoseDetection() {
+            try {
+                console.log('Loading pose detection model...');
+
+                // Create detector using MoveNet (fast and accurate)
+                const detectorConfig = {
+                    modelType: poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING
+                };
+
+                poseDetector = await poseDetection.createDetector(
+                    poseDetection.SupportedModels.MoveNet,
+                    detectorConfig
+                );
+
+                console.log('✓ Pose detection ready! Robot will now COPY YOUR MOVEMENTS!');
+
+                // Update status to show real tracking is active
+                document.getElementById('status').innerHTML += '<br>🎯 REAL POSE TRACKING ACTIVE!';
+
+            } catch (error) {
+                console.error('Failed to initialize pose detection:', error);
+                console.log('⚠️ Falling back to demo mode');
+                poseDetectionEnabled = false;
+            }
+        }
+
+        // Detect pose and send to server
+        async function detectAndSendPose() {
+            try {
+                // Estimate poses from video
+                const poses = await poseDetector.estimatePoses(webcamVideoElement);
+
+                if (poses && poses.length > 0) {
+                    const pose = poses[0];
+
+                    // Convert to format server expects [id, x, y, score]
+                    const landmarks = pose.keypoints.map((kp, index) => {
+                        return [
+                            index,
+                            kp.x,
+                            kp.y,
+                            kp.score || 0
+                        ];
+                    });
+
+                    // Send pose data to server
+                    socket.emit('pose_data', {
+                        landmarks: landmarks,
+                        timestamp: Date.now()
+                    });
+
+                    lastPoseData = landmarks;
+                }
+            } catch (error) {
+                console.error('Pose detection error:', error);
+            }
+        }
 
         // Initialize webcam automatically on page load
         async function initializeWebcam() {
@@ -380,6 +446,10 @@
 
                 console.log('✓ Video playback started');
 
+                // Initialize pose detection
+                console.log('Initializing pose detection...');
+                await initializePoseDetection();
+
                 // Show video, hide placeholder
                 console.log('Updating UI...');
                 document.getElementById('webcamPlaceholder').style.display = 'none';
@@ -387,8 +457,8 @@
                 document.getElementById('webcamFps').style.display = 'block';
 
                 // Start capturing and sending frames at 30 FPS
-                console.log('Starting frame capture at 30 FPS...');
-                webcamInterval = setInterval(() => {
+                console.log('Starting frame capture with REAL POSE TRACKING at 30 FPS...');
+                webcamInterval = setInterval(async () => {
                     // Draw video frame to canvas (flip horizontally for mirror effect)
                     webcamContext.save();
                     webcamContext.scale(-1, 1);
@@ -401,6 +471,11 @@
                     // Send to server
                     socket.emit('webcam_frame_upload', { frame: frameData });
                     webcamFrameCount++;
+
+                    // Detect pose if enabled
+                    if (poseDetectionEnabled && poseDetector) {
+                        await detectAndSendPose();
+                    }
                 }, 1000 / 30); // 30 FPS
 
                 // Update UI

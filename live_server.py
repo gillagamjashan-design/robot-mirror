@@ -36,6 +36,7 @@ DEFAULT_PORT = int(os.environ.get('FLASK_PORT', 5000))
 
 # Global state
 ROBOT_ACTIVE = False
+LATEST_POSE = None  # Store latest pose data from client
 
 
 def is_port_available(port: int) -> bool:
@@ -385,20 +386,33 @@ def handle_check_camera():
     emit('server_camera_status', {'available': has_camera})
 
 
+@socketio.on('pose_data')
+def handle_pose_data(data):
+    """Receive real pose data from client."""
+    global LATEST_POSE
+    LATEST_POSE = data.get('landmarks')
+    # print(f"Received pose with {len(LATEST_POSE)} landmarks")  # Debug
+
+
 @socketio.on('start_robot')
 def handle_start_robot():
-    """Start robot mirroring."""
-    global ROBOT_ACTIVE
+    """Start robot mirroring with REAL POSE TRACKING."""
+    global ROBOT_ACTIVE, LATEST_POSE
     ROBOT_ACTIVE = True
 
-    pose_gen = LivePoseGenerator()
+    pose_gen = LivePoseGenerator()  # Fallback for demo mode
     renderer = RobotRenderer()
 
-    print("Robot streaming started (demo mode)")
+    print("Robot streaming started (REAL POSE TRACKING MODE)")
+    print("Waiting for pose data from client...")
 
     while ROBOT_ACTIVE:
-        # Generate pose
-        pose = pose_gen.generate_pose()
+        # Use real pose data if available, otherwise use demo
+        if LATEST_POSE and len(LATEST_POSE) > 0:
+            pose = LATEST_POSE
+        else:
+            # Fallback to demo if no pose data yet
+            pose = pose_gen.generate_pose()
 
         # Render robot
         robot_frame = renderer.render_frame(pose)
