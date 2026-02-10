@@ -310,6 +310,18 @@
             console.log('Protocol:', window.location.protocol);
             console.log('Browser:', navigator.userAgent);
 
+            // Update placeholder to show initialization is starting
+            const placeholder = document.getElementById('webcamPlaceholder');
+            placeholder.innerHTML = `
+                <div style="color: #fff; padding: 20px;">
+                    <div class="spinner" style="margin: 0 auto 15px;"></div>
+                    <p>Requesting camera access...</p>
+                    <p style="font-size: 0.9em; margin-top: 10px;">
+                        Please click "Allow" when your browser asks for permission
+                    </p>
+                </div>
+            `;
+
             try {
                 // Check HTTPS requirement (Chrome requires HTTPS for getUserMedia, except localhost)
                 if (window.location.protocol === 'http:' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
