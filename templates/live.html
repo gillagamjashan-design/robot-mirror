@@ -305,46 +305,77 @@
 
         // Initialize webcam automatically on page load
         async function initializeWebcam() {
-            console.log('Initializing webcam automatically...');
+            console.log('=== INITIALIZING WEBCAM ===');
+            console.log('Current URL:', window.location.href);
+            console.log('Protocol:', window.location.protocol);
+            console.log('Browser:', navigator.userAgent);
 
             try {
-                // Check browser compatibility
-                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                    throw new Error('Your browser does not support webcam access. Please use Chrome, Firefox, or Edge.');
+                // Check HTTPS requirement (Chrome requires HTTPS for getUserMedia, except localhost)
+                if (window.location.protocol === 'http:' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+                    throw new Error('Camera access requires HTTPS. Please access via https:// or use localhost');
                 }
 
+                // Check browser compatibility
+                console.log('Checking browser compatibility...');
+                if (!navigator.mediaDevices) {
+                    throw new Error('navigator.mediaDevices not available. Your browser may not support webcam access.');
+                }
+                if (!navigator.mediaDevices.getUserMedia) {
+                    throw new Error('getUserMedia not available. Please use a modern browser (Chrome, Firefox, Edge).');
+                }
+                console.log('✓ Browser supports getUserMedia');
+
                 // Request access to user's webcam
+                console.log('Requesting camera access from user...');
+                console.log('This should trigger permission popup...');
+
                 webcamStream = await navigator.mediaDevices.getUserMedia({
                     video: { width: 640, height: 480, facingMode: 'user' }
                 });
 
+                console.log('✓ Camera access GRANTED!');
+                console.log('Stream obtained:', webcamStream);
+
                 // Get the video element from the page
+                console.log('Setting up video element...');
                 webcamVideoElement = document.getElementById('webcamVideo');
+                if (!webcamVideoElement) {
+                    throw new Error('Video element not found in DOM');
+                }
+
                 webcamVideoElement.srcObject = webcamStream;
 
                 // Apply mirror effect using CSS transform
                 webcamVideoElement.style.transform = 'scaleX(-1)';
 
                 // Create canvas for frame capture (used for sending to server)
+                console.log('Creating canvas for frame capture...');
                 webcamCanvas = document.createElement('canvas');
                 webcamCanvas.width = 640;
                 webcamCanvas.height = 480;
                 webcamContext = webcamCanvas.getContext('2d');
 
                 // Wait for video to be ready
+                console.log('Waiting for video metadata...');
                 await new Promise((resolve) => {
                     webcamVideoElement.onloadedmetadata = () => {
+                        console.log('Video metadata loaded, starting playback...');
                         webcamVideoElement.play();
                         resolve();
                     };
                 });
 
+                console.log('✓ Video playback started');
+
                 // Show video, hide placeholder
+                console.log('Updating UI...');
                 document.getElementById('webcamPlaceholder').style.display = 'none';
                 webcamVideoElement.style.display = 'block';
                 document.getElementById('webcamFps').style.display = 'block';
 
                 // Start capturing and sending frames at 30 FPS
+                console.log('Starting frame capture at 30 FPS...');
                 webcamInterval = setInterval(() => {
                     // Draw video frame to canvas (flip horizontally for mirror effect)
                     webcamContext.save();
@@ -365,21 +396,61 @@
                 document.getElementById('stopWebcamBtn').disabled = false;
                 cameraInitialized = true;
 
-                console.log('✅ Webcam initialized and streaming successfully');
+                console.log('=== ✅ WEBCAM INITIALIZED SUCCESSFULLY ===');
             } catch (error) {
-                console.error('❌ Failed to initialize webcam:', error);
+                console.error('=== ❌ FAILED TO INITIALIZE WEBCAM ===');
+                console.error('Error name:', error.name);
+                console.error('Error message:', error.message);
+                console.error('Full error:', error);
+
+                // Determine user-friendly error message
+                let errorTitle = 'Camera Access Error';
+                let errorMsg = error.message;
+                let instructions = `
+                    <strong>To fix this:</strong><br>
+                    1. Click the camera icon in your browser's address bar<br>
+                    2. Allow camera access for this site<br>
+                    3. Refresh the page
+                `;
+
+                if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
+                    errorTitle = 'Camera Permission Denied';
+                    errorMsg = 'You blocked camera access';
+                } else if (error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError') {
+                    errorTitle = 'No Camera Found';
+                    errorMsg = 'No camera detected on your device';
+                    instructions = `
+                        <strong>To fix this:</strong><br>
+                        1. Connect a webcam to your computer<br>
+                        2. Ensure it's not being used by another application<br>
+                        3. Refresh the page
+                    `;
+                } else if (error.name === 'NotReadableError' || error.name === 'TrackStartError') {
+                    errorTitle = 'Camera In Use';
+                    errorMsg = 'Your camera is being used by another application';
+                    instructions = `
+                        <strong>To fix this:</strong><br>
+                        1. Close other apps using the camera (Zoom, Skype, etc.)<br>
+                        2. Refresh the page
+                    `;
+                } else if (error.message.includes('HTTPS')) {
+                    errorTitle = 'HTTPS Required';
+                    instructions = `
+                        <strong>To fix this:</strong><br>
+                        1. Access via https:// instead of http://<br>
+                        2. Or use localhost/127.0.0.1<br>
+                        3. Set up SSL certificate for your server
+                    `;
+                }
 
                 // Display user-friendly error message
                 const placeholder = document.getElementById('webcamPlaceholder');
                 placeholder.innerHTML = `
                     <div style="color: #ff6b6b; padding: 20px;">
-                        <h3>❌ Camera Access Denied</h3>
-                        <p style="margin-top: 10px;">${error.message}</p>
+                        <h3>❌ ${errorTitle}</h3>
+                        <p style="margin-top: 10px;">${errorMsg}</p>
                         <p style="margin-top: 10px; font-size: 0.9em;">
-                            <strong>To fix this:</strong><br>
-                            1. Click the camera icon in your browser's address bar<br>
-                            2. Allow camera access for this site<br>
-                            3. Refresh the page
+                            ${instructions}
                         </p>
                     </div>
                 `;
