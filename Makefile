@@ -59,6 +59,18 @@ web-direct: ## Run web server without virtual environment
 	@echo "$(YELLOW)Open http://localhost:5000 in your browser$(NC)"
 	@$(PYTHON) web_server.py
 
+live: check-venv ## Run the LIVE tracking server (real-time webcam)
+	@echo "$(BLUE)Starting Robot Mirror Live Tracking Server...$(NC)"
+	@echo "$(GREEN)✨ Real-time webcam streaming with robot mirroring$(NC)"
+	@echo "$(YELLOW)Open http://localhost:5000 in your browser$(NC)"
+	@$(PYTHON_VENV) live_server.py
+
+live-direct: ## Run live server without virtual environment
+	@echo "$(BLUE)Starting Robot Mirror Live Tracking Server (system Python)...$(NC)"
+	@echo "$(GREEN)✨ Real-time webcam streaming with robot mirroring$(NC)"
+	@echo "$(YELLOW)Open http://localhost:5000 in your browser$(NC)"
+	@$(PYTHON) live_server.py
+
 ##@ Development
 
 format: check-venv ## Format code with black (requires black installed)
@@ -82,6 +94,7 @@ check: check-venv ## Run basic code checks
 	@echo "$(BLUE)Checking Python syntax...$(NC)"
 	@$(PYTHON_VENV) -m py_compile $(MAIN_SCRIPT)
 	@$(PYTHON_VENV) -m py_compile web_server.py
+	@$(PYTHON_VENV) -m py_compile live_server.py
 	@echo "$(GREEN)✓ Syntax check passed$(NC)"
 
 ##@ Cleanup
