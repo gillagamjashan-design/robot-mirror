@@ -2,7 +2,14 @@
 
 A body movement tracking application that creates a digital robot twin. Available in three modes:
 
-> **🔒 SECURITY FIX:** Getting "Connection not safe" warnings? Run **`make setup-safe`** to create trusted certificates with NO browser warnings! See [QUICK_SETUP.md](QUICK_SETUP.md) for details.
+> **⚠️ IMPORTANT: "Connection Not Safe" Warning**
+> When you access the HTTPS server, your browser will show **"Your connection is not private"** or **"This site is not secure"**.
+>
+> **THIS IS NORMAL AND SAFE!** The warning appears because we use self-signed certificates (not because the code is unsafe).
+>
+> **What to do:** Click **"Advanced"** → **"Proceed anyway"** or **"Continue to site"**. Your connection IS encrypted and secure.
+>
+> **Want NO warnings?** Run **`make setup-safe`** to install trusted certificates. See [QUICK_SETUP.md](QUICK_SETUP.md) for details.
 
 1. **Live Tracking** - ⭐ NEW! Real-time webcam streaming with robot mirroring
 2. **Web App** - Record, upload, and generate robot replay videos
@@ -46,6 +53,38 @@ A body movement tracking application that creates a digital robot twin. Availabl
 - 🟢 Green arms
 - 🔴 Red legs
 - 🟠 Orange head/joints
+
+## ❓ Frequently Asked Question
+
+### **"My browser says 'Not Secure' - Is this dangerous?"**
+
+**NO! It's completely safe.** Here's why:
+
+**What you see:**
+```
+⚠️ Your connection is not private
+⚠️ NET::ERR_CERT_AUTHORITY_INVALID
+⚠️ This site is not secure
+```
+
+**What this ACTUALLY means:**
+- The certificate is **self-signed** (you created it yourself)
+- Browsers prefer certificates from **known authorities** (like Google, etc.)
+- But YOUR certificate is **just as secure** for YOUR network
+
+**Think of it like:**
+- ✅ You made your own ID card (self-signed) - Works perfectly for your home
+- ✅ Government ID card (trusted CA) - Works everywhere
+
+**Both are valid! Browsers just prefer the government one.**
+
+**Is the code safe?** YES! ✅
+**Is the connection encrypted?** YES! ✅
+**Is it okay to click "Proceed anyway"?** YES! ✅
+
+**Just click through the warning and everything works!**
+
+---
 
 ## Requirements
 
@@ -146,10 +185,26 @@ Then open from any device: `https://YOUR_IP:5000`
 
 **Without mkcert (self-signed certificates):**
 
-If you don't install mkcert, the server will use self-signed certificates. You'll need to accept browser warnings:
+If you don't install mkcert, the server will use self-signed certificates.
+
+**⚠️ Your browser WILL show a "Not Secure" warning - THIS IS NORMAL!**
+
+**The warning does NOT mean:**
+- ❌ Your code is unsafe
+- ❌ The site has malware
+- ❌ Your connection can be hacked
+
+**The warning ONLY means:**
+- ℹ️ The certificate is self-signed (not from a trusted authority)
+- ℹ️ Your connection IS still encrypted and secure
+- ℹ️ You're connecting to YOUR OWN server on YOUR network
+
+**How to proceed (it's safe!):**
 - **Chrome/Edge**: Click "Advanced" → "Proceed to localhost (unsafe)"
 - **Firefox**: Click "Advanced" → "Accept the Risk and Continue"
 - **Safari**: Click "Show Details" → "visit this website"
+
+**After clicking through the warning, everything works perfectly!** ✅
 
 **How to use:**
 1. Open the page - your browser will automatically request camera permission
@@ -544,7 +599,21 @@ The server provides:
 
 **Problem 2**: `ERR_CERT_AUTHORITY_INVALID` - "Your connection is not private"
 
+**⚠️ IMPORTANT: This warning is NORMAL and does NOT mean your site is dangerous!**
+
 **Root Cause**: Self-signed certificates are not trusted by browsers. The browser doesn't recognize the Certificate Authority (CA) that signed the certificate.
+
+**Why it's safe to ignore:**
+- ✅ You're connecting to **YOUR OWN server**
+- ✅ You're on **YOUR LOCAL network**
+- ✅ The connection **IS encrypted** (HTTPS works)
+- ✅ The code **IS secure** (not malware)
+- ✅ The warning is about **certificate trust**, not code safety
+
+**Quick fix - Just click through the warning:**
+1. Click "Advanced" or "Show Details"
+2. Click "Proceed anyway" or "Continue to site"
+3. Done! Everything works perfectly ✅
 
 **✨ Best Solution - Use mkcert (NO browser warnings):**
 
