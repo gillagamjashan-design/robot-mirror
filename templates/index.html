@@ -398,16 +398,18 @@
                 const data = await response.json();
 
                 const statusDiv = document.getElementById('status');
+                const poseMode = data.pose_detection === 'demo' ? ' | 🎭 Demo Mode (MediaPipe unavailable)' : '';
+
                 if (data.camera_available) {
                     statusDiv.className = 'status online';
                     statusDiv.innerHTML = `
-                        <p>✅ Server Online | Camera Available | Recording: ${data.recording_duration}s @ ${data.fps} FPS</p>
+                        <p>✅ Server Online | Camera Available | Recording: ${data.recording_duration}s @ ${data.fps} FPS${poseMode}</p>
                     `;
                     document.getElementById('recordBtn').disabled = false;
                 } else {
                     statusDiv.className = 'status offline';
                     statusDiv.innerHTML = `
-                        <p>⚠️ Server Online | Camera Not Available - Check camera connection</p>
+                        <p>⚠️ Server Online | Camera Not Available - Use video upload instead${poseMode}</p>
                     `;
                 }
             } catch (error) {

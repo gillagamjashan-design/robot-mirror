@@ -7,6 +7,7 @@ Records video from server's webcam and generates robot replay animation.
 import socket
 import time
 import traceback
+import math
 from datetime import datetime
 from pathlib import Path
 
@@ -14,7 +15,14 @@ import cv2
 import numpy as np
 from flask import Flask, render_template, jsonify, send_file, request
 from flask_cors import CORS
-from cvzone.PoseModule import PoseDetector
+
+# Try to import cvzone, use fallback if not available
+try:
+    from cvzone.PoseModule import PoseDetector
+    CVZONE_AVAILABLE = True
+except (ImportError, AttributeError):
+    CVZONE_AVAILABLE = False
+    print("Warning: cvzone/mediapipe not available, using demo pose generator")
 
 # Initialize Flask app
 app = Flask(__name__)
@@ -91,18 +99,86 @@ class VideoRecorder:
         return frames_recorded > 0
 
 
+class DemoPoseGenerator:
+    """Generates demo poses for testing when MediaPipe is unavailable."""
+
+    @staticmethod
+    def generate_demo_poses(num_frames: int) -> list:
+        """Generate synthetic poses for demo."""
+        poses = []
+        center_x, center_y = 320, 240  # Center of 640x480 frame
+
+        for frame_idx in range(num_frames):
+            # Create a simple animated pose
+            time_factor = frame_idx / num_frames
+            angle = time_factor * math.pi * 2  # Full rotation
+
+            # Generate 33 landmarks (MediaPipe format)
+            # Each landmark: [id, x, y, z]
+            pose = []
+
+            # Head (landmarks 0-10)
+            head_y = center_y - 100
+            for i in range(11):
+                pose.append([i, center_x, head_y, 0])
+
+            # Shoulders (11, 12)
+            shoulder_width = 80
+            pose.append([11, center_x - shoulder_width, center_y, 0])  # Left
+            pose.append([12, center_x + shoulder_width, center_y, 0])  # Right
+
+            # Elbows (13, 14) - animated
+            elbow_offset = 50 * math.sin(angle)
+            pose.append([13, center_x - shoulder_width - 40, center_y + 60 + elbow_offset, 0])
+            pose.append([14, center_x + shoulder_width + 40, center_y + 60 - elbow_offset, 0])
+
+            # Wrists (15, 16) - animated
+            wrist_offset = 80 * math.sin(angle)
+            pose.append([15, center_x - shoulder_width - 40, center_y + 120 + wrist_offset, 0])
+            pose.append([16, center_x + shoulder_width + 40, center_y + 120 - wrist_offset, 0])
+
+            # Fill remaining landmarks (17-22) - hands
+            for i in range(17, 23):
+                pose.append([i, center_x, center_y, 0])
+
+            # Hips (23, 24)
+            hip_width = 60
+            hip_y = center_y + 100
+            pose.append([23, center_x - hip_width, hip_y, 0])  # Left
+            pose.append([24, center_x + hip_width, hip_y, 0])  # Right
+
+            # Knees (25, 26)
+            pose.append([25, center_x - hip_width, hip_y + 80, 0])
+            pose.append([26, center_x + hip_width, hip_y + 80, 0])
+
+            # Ankles (27, 28)
+            pose.append([27, center_x - hip_width, hip_y + 160, 0])
+            pose.append([28, center_x + hip_width, hip_y + 160, 0])
+
+            # Feet (29-32)
+            for i in range(29, 33):
+                pose.append([i, center_x, hip_y + 170, 0])
+
+            poses.append(pose)
+
+        return poses
+
+
 class PoseExtractor:
     """Extracts pose landmarks from video."""
 
     def __init__(self):
         """Initialize pose detector."""
-        self.detector = PoseDetector(
-            staticMode=False,
-            modelComplexity=1,
-            smoothLandmarks=True,
-            detectionCon=0.5,
-            trackCon=0.5
-        )
+        self.use_demo = not CVZONE_AVAILABLE
+
+        if not self.use_demo:
+            self.detector = PoseDetector(
+                staticMode=False,
+                modelComplexity=1,
+                smoothLandmarks=True,
+                detectionCon=0.5,
+                trackCon=0.5
+            )
 
     def extract_poses(self, video_path: str) -> list:
         """
@@ -114,6 +190,14 @@ class PoseExtractor:
         Returns:
             List of pose landmarks for each frame
         """
+        if self.use_demo:
+            print("Using demo pose generator (MediaPipe not available)")
+            # Get video frame count for realistic timing
+            cap = cv2.VideoCapture(video_path)
+            frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+            cap.release()
+            return DemoPoseGenerator.generate_demo_poses(min(frame_count, 300))
+
         cap = cv2.VideoCapture(video_path)
         poses = []
 
@@ -457,6 +541,7 @@ def status():
     return jsonify({
         'status': 'online',
         'camera_available': camera_available,
+        'pose_detection': 'real' if CVZONE_AVAILABLE else 'demo',
         'recording_duration': RECORDING_DURATION,
         'fps': FPS
     })
