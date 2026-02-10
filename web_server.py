@@ -6,6 +6,7 @@ Records video from server's webcam and generates robot replay animation.
 
 import socket
 import time
+import traceback
 from datetime import datetime
 from pathlib import Path
 
@@ -274,6 +275,17 @@ class RobotAnimator:
         return True
 
 
+@app.errorhandler(Exception)
+def handle_error(error):
+    """Global error handler to return JSON errors instead of HTML."""
+    print(f"Unhandled error: {error}")
+    traceback.print_exc()
+    return jsonify({
+        'success': False,
+        'error': str(error)
+    }), 500
+
+
 @app.route('/')
 def index():
     """Render main page."""
@@ -361,6 +373,41 @@ def upload_video():
         }), 500
 
 
+def _process_video_internal(video_filename):
+    """Internal function to process video and generate animation."""
+    video_path = UPLOAD_FOLDER / video_filename
+    if not video_path.exists():
+        return {'success': False, 'error': 'Video file not found'}, 404
+
+    print(f"Processing video: {video_path}")
+
+    # Extract poses
+    extractor = PoseExtractor()
+    poses = extractor.extract_poses(str(video_path))
+    print(f"Extracted {len(poses)} poses from video")
+
+    if not poses or len(poses) == 0:
+        return {'success': False, 'error': 'No poses detected in video.'}, 400
+
+    # Generate robot animation
+    timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+    output_filename = f"robot_{timestamp}.mp4"
+    output_path = OUTPUT_FOLDER / output_filename
+
+    animator = RobotAnimator()
+    success = animator.create_video(poses, str(output_path))
+
+    if not success:
+        return {'success': False, 'error': 'Failed to generate robot animation'}, 500
+
+    print(f"Robot animation created: {output_path}")
+    return {
+        'success': True,
+        'original_video': video_filename,
+        'robot_video': output_filename
+    }, 200
+
+
 @app.route('/api/process', methods=['POST'])
 def process_video():
     """Process video and generate robot animation."""
@@ -369,46 +416,17 @@ def process_video():
         video_filename = data.get('filename')
 
         if not video_filename:
-            return jsonify({
-                'success': False,
-                'error': 'No filename provided'
-            }), 400
+            return jsonify({'success': False, 'error': 'No filename provided'}), 400
 
-        video_path = UPLOAD_FOLDER / video_filename
-        if not video_path.exists():
-            return jsonify({
-                'success': False,
-                'error': 'Video file not found'
-            }), 404
+        result, status_code = _process_video_internal(video_filename)
+        return jsonify(result), status_code
 
-        # Extract poses
-        extractor = PoseExtractor()
-        poses = extractor.extract_poses(str(video_path))
-
-        # Generate robot animation
-        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-        output_filename = f"robot_{timestamp}.mp4"
-        output_path = OUTPUT_FOLDER / output_filename
-
-        animator = RobotAnimator()
-        success = animator.create_video(poses, str(output_path))
-
-        if not success:
-            return jsonify({
-                'success': False,
-                'error': 'Failed to generate robot animation'
-            }), 500
-
-        return jsonify({
-            'success': True,
-            'original_video': video_filename,
-            'robot_video': output_filename
-        })
-
-    except (RuntimeError, OSError, ValueError, IOError, FileNotFoundError) as error:
+    except (RuntimeError, OSError, ValueError, IOError, FileNotFoundError, KeyError) as error:
+        print(f"Process video error: {error}")
+        traceback.print_exc()
         return jsonify({
             'success': False,
-            'error': str(error)
+            'error': f'Processing failed: {str(error)}'
         }), 500
 
 
