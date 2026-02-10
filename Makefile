@@ -62,14 +62,36 @@ web-direct: ## Run web server without virtual environment
 live: check-venv ## Run the LIVE tracking server (real-time webcam)
 	@echo "$(BLUE)Starting Robot Mirror Live Tracking Server...$(NC)"
 	@echo "$(GREEN)✨ Real-time webcam streaming with robot mirroring$(NC)"
-	@echo "$(YELLOW)Open http://localhost:5000 in your browser$(NC)"
+	@echo "$(YELLOW)Server will auto-select an available port if 5000 is busy$(NC)"
 	@$(PYTHON_VENV) live_server.py
 
 live-direct: ## Run live server without virtual environment
 	@echo "$(BLUE)Starting Robot Mirror Live Tracking Server (system Python)...$(NC)"
 	@echo "$(GREEN)✨ Real-time webcam streaming with robot mirroring$(NC)"
-	@echo "$(YELLOW)Open http://localhost:5000 in your browser$(NC)"
+	@echo "$(YELLOW)Server will auto-select an available port if 5000 is busy$(NC)"
 	@$(PYTHON) live_server.py
+
+live-port: check-venv ## Run live server on custom port (usage: make live-port PORT=5001)
+	@if [ -z "$(PORT)" ]; then \
+		echo "$(RED)Error: PORT not specified$(NC)"; \
+		echo "$(YELLOW)Usage: make live-port PORT=5001$(NC)"; \
+		exit 1; \
+	fi
+	@echo "$(BLUE)Starting Robot Mirror Live Tracking Server on port $(PORT)...$(NC)"
+	@echo "$(GREEN)✨ Real-time webcam streaming with robot mirroring$(NC)"
+	@echo "$(YELLOW)Open http://localhost:$(PORT) in your browser$(NC)"
+	@FLASK_PORT=$(PORT) $(PYTHON_VENV) live_server.py
+
+kill-port: ## Kill process using port 5000 (or custom: make kill-port PORT=5000)
+	@PORT=$${PORT:-5000}; \
+	echo "$(BLUE)Checking for processes on port $$PORT...$(NC)"; \
+	PID=$$(lsof -ti:$$PORT 2>/dev/null); \
+	if [ -z "$$PID" ]; then \
+		echo "$(GREEN)✓ No process found using port $$PORT$(NC)"; \
+	else \
+		echo "$(YELLOW)Found process $$PID using port $$PORT$(NC)"; \
+		kill -9 $$PID 2>/dev/null && echo "$(GREEN)✓ Process killed successfully$(NC)" || echo "$(RED)Failed to kill process$(NC)"; \
+	fi
 
 ##@ Development
 
@@ -146,6 +168,16 @@ network-ip: ## Show network IP address for accessing web server
 deps: check-venv ## List installed dependencies
 	@echo "$(BLUE)Installed Python packages:$(NC)"
 	@$(PIP) list
+
+check-port: ## Check what's using a port (usage: make check-port PORT=5000)
+	@PORT=$${PORT:-5000}; \
+	echo "$(BLUE)Checking port $$PORT...$(NC)"; \
+	if lsof -i:$$PORT 2>/dev/null | grep -q LISTEN; then \
+		echo "$(YELLOW)Port $$PORT is IN USE:$(NC)"; \
+		lsof -i:$$PORT 2>/dev/null; \
+	else \
+		echo "$(GREEN)✓ Port $$PORT is available$(NC)"; \
+	fi
 
 ##@ Internal
 
