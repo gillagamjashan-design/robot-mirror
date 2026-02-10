@@ -73,9 +73,54 @@ live-https: check-venv ## Run the LIVE tracking server with HTTPS (⭐ RECOMMEND
 	@echo "$(YELLOW)Server will auto-select an available port if 5000 is busy$(NC)"
 	@$(PYTHON_VENV) live_server.py --https
 
-setup-ssl: check-venv ## Generate SSL certificates for HTTPS
+setup-ssl: check-venv ## Generate SSL certificates for HTTPS (tries mkcert first)
 	@echo "$(BLUE)Generating SSL certificates...$(NC)"
 	@$(PYTHON_VENV) generate_ssl_cert.py
+
+install-mkcert: ## Install mkcert for locally-trusted certificates
+	@echo "$(BLUE)Installing mkcert...$(NC)"
+	@if command -v brew >/dev/null 2>&1; then \
+		echo "$(GREEN)Using Homebrew...$(NC)"; \
+		brew install mkcert; \
+		brew install nss; \
+	elif command -v apt-get >/dev/null 2>&1; then \
+		echo "$(GREEN)Using apt (Debian/Ubuntu)...$(NC)"; \
+		sudo apt-get update && sudo apt-get install -y libnss3-tools; \
+		curl -JLO "https://dl.filippo.io/mkcert/latest?for=linux/amd64"; \
+		chmod +x mkcert-v*-linux-amd64; \
+		sudo mv mkcert-v*-linux-amd64 /usr/local/bin/mkcert; \
+	elif command -v yum >/dev/null 2>&1; then \
+		echo "$(GREEN)Using yum (Fedora/CentOS)...$(NC)"; \
+		sudo yum install -y nss-tools; \
+		curl -JLO "https://dl.filippo.io/mkcert/latest?for=linux/amd64"; \
+		chmod +x mkcert-v*-linux-amd64; \
+		sudo mv mkcert-v*-linux-amd64 /usr/local/bin/mkcert; \
+	else \
+		echo "$(RED)Error: Package manager not supported$(NC)"; \
+		echo "$(YELLOW)Please install mkcert manually:$(NC)"; \
+		echo "  https://github.com/FiloSottile/mkcert"; \
+		exit 1; \
+	fi
+	@echo "$(GREEN)✓ mkcert installed$(NC)"
+	@echo "$(YELLOW)Now run: make setup-ssl$(NC)"
+
+show-ca: ## Show mkcert CA certificate location
+	@if command -v mkcert >/dev/null 2>&1; then \
+		echo "$(BLUE)mkcert CA Root Directory:$(NC)"; \
+		mkcert -CAROOT; \
+		echo ""; \
+		echo "$(YELLOW)CA Certificate: $$(mkcert -CAROOT)/rootCA.pem$(NC)"; \
+		echo "$(YELLOW)CA Key: $$(mkcert -CAROOT)/rootCA-key.pem$(NC)"; \
+		echo ""; \
+		echo "$(BLUE)To install on mobile devices:$(NC)"; \
+		echo "  1. Copy rootCA.pem to your device"; \
+		echo "  2. Install:"; \
+		echo "     iOS: Settings → General → VPN & Device Management"; \
+		echo "     Android: Settings → Security → Install from storage"; \
+	else \
+		echo "$(RED)mkcert not installed$(NC)"; \
+		echo "$(YELLOW)Run: make install-mkcert$(NC)"; \
+	fi
 
 live-direct: ## Run live server without virtual environment (HTTP)
 	@echo "$(BLUE)Starting Robot Mirror Live Tracking Server (system Python)...$(NC)"
