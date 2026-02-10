@@ -73,6 +73,9 @@ live-https: check-venv ## Run the LIVE tracking server with HTTPS (⭐ RECOMMEND
 	@echo "$(YELLOW)Server will auto-select an available port if 5000 is busy$(NC)"
 	@$(PYTHON_VENV) live_server.py --https
 
+setup-safe: ## 🔒 ONE-COMMAND SETUP: Install mkcert + generate trusted certs (NO warnings!)
+	@./setup_safe_https.sh
+
 setup-ssl: check-venv ## Generate SSL certificates for HTTPS (tries mkcert first)
 	@echo "$(BLUE)Generating SSL certificates...$(NC)"
 	@$(PYTHON_VENV) generate_ssl_cert.py
