@@ -12,6 +12,9 @@ import base64
 import os
 import sys
 import errno
+import ssl
+import argparse
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -294,6 +297,58 @@ def get_local_ip():
         return "127.0.0.1"
 
 
+def get_ssl_context():
+    """
+    Get SSL context for HTTPS server.
+
+    Returns:
+        ssl.SSLContext if certificates exist, None otherwise
+    """
+    cert_file = Path(__file__).parent / 'ssl' / 'cert.pem'
+    key_file = Path(__file__).parent / 'ssl' / 'key.pem'
+
+    if not cert_file.exists() or not key_file.exists():
+        return None
+
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(str(cert_file), str(key_file))
+    return context
+
+
+def setup_https():
+    """
+    Set up HTTPS by generating certificates if needed.
+
+    Returns:
+        True if setup successful, False otherwise
+    """
+    cert_file = Path(__file__).parent / 'ssl' / 'cert.pem'
+    key_file = Path(__file__).parent / 'ssl' / 'key.pem'
+
+    # Check if certificates already exist
+    if cert_file.exists() and key_file.exists():
+        return True
+
+    print("\n" + "=" * 70)
+    print("🔒 HTTPS certificates not found")
+    print("=" * 70)
+    print("\nGenerating self-signed SSL certificates...")
+    print("This is required for camera access from network devices.")
+    print("")
+
+    # Run the certificate generation script
+    import subprocess
+    try:
+        result = subprocess.run(
+            [sys.executable, 'generate_ssl_cert.py'],
+            timeout=60
+        )
+        return result.returncode == 0
+    except (subprocess.TimeoutExpired, subprocess.SubprocessError) as error:
+        print(f"❌ Error generating certificates: {error}")
+        return False
+
+
 def frame_to_base64(frame: np.ndarray) -> str:
     """Convert OpenCV frame to base64 encoded JPEG."""
     _, buffer = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 85])
@@ -387,12 +442,68 @@ def handle_disconnect():
     print("Client disconnected")
 
 
+def parse_args():
+    """Parse command-line arguments."""
+    parser = argparse.ArgumentParser(
+        description='Robot Mirror Live Tracking Server',
+        formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        '--https',
+        action='store_true',
+        help='Enable HTTPS mode (required for camera access from network)'
+    )
+    parser.add_argument(
+        '--port',
+        type=int,
+        default=DEFAULT_PORT,
+        help=f'Port to use (default: {DEFAULT_PORT})'
+    )
+    return parser.parse_args()
+
+
 def main():
     """Start the live tracking server."""
+    # Parse command-line arguments
+    args = parse_args()
+
+    # Override port if specified
+    if args.port != DEFAULT_PORT:
+        port = args.port
+    else:
+        port = DEFAULT_PORT
+
     local_ip = get_local_ip()
 
+    # HTTPS mode handling
+    use_https = args.https or os.environ.get('FLASK_HTTPS', '').lower() in ('1', 'true', 'yes')
+    ssl_context = None
+    protocol = 'http'
+
+    if use_https:
+        # Set up HTTPS certificates
+        if not setup_https():
+            print("\n❌ Failed to set up HTTPS certificates")
+            print("Run: python generate_ssl_cert.py")
+            sys.exit(1)
+
+        ssl_context = get_ssl_context()
+        if ssl_context is None:
+            print("\n❌ SSL certificates not found")
+            print("Run: python generate_ssl_cert.py")
+            sys.exit(1)
+
+        protocol = 'https'
+        print("\n" + "=" * 70)
+        print("🔒 HTTPS Mode Enabled")
+        print("=" * 70)
+        print("\n✅ SSL certificates loaded successfully")
+        print("⚠️  Your browser will show a security warning (normal for self-signed certs)")
+        print("   Click 'Advanced' and 'Proceed' to continue")
+        print("")
+
     # Check if default port is available
-    port = DEFAULT_PORT
+    port = port
     if not is_port_available(port):
         process_info = get_process_using_port(port)
         print("\n" + "=" * 70)
@@ -423,23 +534,37 @@ def main():
     print(f"🎥 Frame rate: {FPS} FPS")
     print(f"📐 Resolution: {FRAME_WIDTH}x{FRAME_HEIGHT}")
     print(f"🔌 Port: {port}")
+    print(f"🔒 Protocol: {protocol.upper()}")
     print("\n" + "=" * 70)
     print("🌐 Access the live interface from:")
     print("=" * 70)
     print("\n  On this computer:")
-    print(f"    → http://localhost:{port}")
-    print(f"    → http://127.0.0.1:{port}")
+    print(f"    → {protocol}://localhost:{port}")
+    print(f"    → {protocol}://127.0.0.1:{port}")
     print("\n  From other devices on your network:")
-    print(f"    → http://{local_ip}:{port}")
+    print(f"    → {protocol}://{local_ip}:{port}")
     print("\n" + "=" * 70)
     print("\n💡 Tip: Robot uses demo animation (waving arms)")
     print("💡 Tip: For real pose tracking, use Python 3.11 with MediaPipe")
     print("💡 Tip: Press Ctrl+C to stop the server")
-    print(f"💡 Tip: To use a specific port, set FLASK_PORT environment variable")
+    print(f"💡 Tip: To use a specific port, use --port <PORT>")
+
+    if not use_https:
+        print("\n⚠️  WARNING: Running in HTTP mode")
+        print("   Camera access from network devices will NOT work!")
+        print("   Use --https flag or run: make live-https")
+
     print("=" * 70 + "\n")
 
     try:
-        socketio.run(app, host='0.0.0.0', port=port, debug=False, allow_unsafe_werkzeug=True)
+        socketio.run(
+            app,
+            host='0.0.0.0',
+            port=port,
+            debug=False,
+            allow_unsafe_werkzeug=True,
+            ssl_context=ssl_context
+        )
     except OSError as error:
         if error.errno == errno.EADDRINUSE:
             print("\n" + "=" * 70)
