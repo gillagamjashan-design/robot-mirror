@@ -104,13 +104,24 @@ Then open: `http://localhost:5000`
 
 **For network access from other devices (HTTPS - REQUIRED):**
 
+**✨ Recommended: Use mkcert for trusted certificates (NO browser warnings):**
+
 ```bash
-make live-https
+make install-mkcert  # Install mkcert (one-time setup)
+make setup-ssl       # Generate trusted certificates
+make live-https      # Start server with HTTPS
 ```
 
 Then open from any device: `https://YOUR_IP:5000`
 
-The first time you run `make live-https`, it will automatically generate SSL certificates. Your browser will show a security warning (normal for self-signed certificates):
+**Benefits:**
+- ✅ **No browser security warnings** on your computer
+- ✅ Trusted by all browsers automatically
+- ✅ Can install on mobile devices (see [MOBILE_SETUP.md](MOBILE_SETUP.md))
+
+**Without mkcert (self-signed certificates):**
+
+If you don't install mkcert, the server will use self-signed certificates. You'll need to accept browser warnings:
 - **Chrome/Edge**: Click "Advanced" → "Proceed to localhost (unsafe)"
 - **Firefox**: Click "Advanced" → "Accept the Risk and Continue"
 - **Safari**: Click "Show Details" → "visit this website"
@@ -126,8 +137,9 @@ The first time you run `make live-https`, it will automatically generate SSL cer
 
 **Important Notes:**
 - 🔒 **HTTPS is required** for camera access from network devices (not localhost)
-- 📱 Access from phones/tablets requires HTTPS: `make live-https`
+- 📱 **Mobile devices:** See [MOBILE_SETUP.md](MOBILE_SETUP.md) for installing CA certificate
 - 🖥️ Localhost-only testing works with HTTP: `make live`
+- 💡 Use mkcert for **NO security warnings**: `make install-mkcert && make setup-ssl`
 - If you denied camera access, click the camera icon in browser's address bar → "Allow" → refresh
 
 #### Option B: Web Application (For Video Upload/Download)
@@ -223,9 +235,11 @@ make help
 |---------|-------------|
 | `make help` | Display all available commands |
 | `make install` | Install dependencies and set up virtual environment |
+| `make install-mkcert` | **✨ Install mkcert for trusted certificates (NO warnings)** |
+| `make setup-ssl` | Generate SSL certificates (tries mkcert first) |
+| `make show-ca` | Show mkcert CA location for mobile device setup |
 | `make live` | Run the live tracking server (HTTP - localhost only) |
 | `make live-https` | **⭐ Run live server with HTTPS (REQUIRED for network access)** |
-| `make setup-ssl` | Generate SSL certificates for HTTPS |
 | `make live-port PORT=8080` | Run live server on a specific port (HTTP) |
 | `make live-port-https PORT=8443` | Run live server on a specific port (HTTPS) |
 | `make web` | Run the web server application (video upload/download) |
@@ -397,18 +411,49 @@ The server provides:
 
 ### HTTPS / Network Camera Access Issues
 
-**Problem**: Camera doesn't work when accessing from another device, shows "HTTPS Required" error
+**Problem 1**: Camera doesn't work when accessing from another device
 
-**Root Cause**: Browsers require HTTPS for `getUserMedia()` API when accessing from non-localhost addresses. This is a security requirement by all modern browsers.
+**Root Cause**: Browsers require HTTPS for `getUserMedia()` API when accessing from non-localhost addresses.
 
-**Solution - Use HTTPS Mode:**
+**Solution**: Use HTTPS with `make live-https`
+
+---
+
+**Problem 2**: `ERR_CERT_AUTHORITY_INVALID` - "Your connection is not private"
+
+**Root Cause**: Self-signed certificates are not trusted by browsers. The browser doesn't recognize the Certificate Authority (CA) that signed the certificate.
+
+**✨ Best Solution - Use mkcert (NO browser warnings):**
 
 ```bash
-# Start server with HTTPS
+# 1. Install mkcert (one-time setup)
+make install-mkcert
+
+# 2. Generate trusted certificates
+make setup-ssl
+
+# 3. Start HTTPS server
 make live-https
+
+# 4. Access from any device
+# - Server computer: https://localhost:5000 (✅ NO warnings!)
+# - Mobile devices: See MOBILE_SETUP.md for CA installation
 ```
 
-The first time, it automatically generates self-signed SSL certificates. Your browser will show a security warning (this is normal):
+**Why mkcert eliminates warnings:**
+- Creates a **local Certificate Authority (CA)**
+- Installs CA in system trust store
+- Certificates signed by this CA are **automatically trusted**
+- Works with all browsers (Chrome, Firefox, Safari, Edge)
+
+**For mobile devices:**
+See [MOBILE_SETUP.md](MOBILE_SETUP.md) for instructions to install the CA certificate on phones/tablets.
+
+---
+
+**Alternative - Accept Self-Signed Certificate Warnings:**
+
+If you don't want to install mkcert, you can use self-signed certificates and accept the warnings:
 
 **Chrome/Edge:**
 1. You'll see "Your connection is not private"
@@ -425,10 +470,10 @@ The first time, it automatically generates self-signed SSL certificates. Your br
 2. Click "Show Details"
 3. Click "visit this website"
 
-**Manual SSL Certificate Generation:**
-```bash
-make setup-ssl
-```
+**Downsides:**
+- ⚠️ Warning appears every time
+- ⚠️ May not work on iOS devices
+- ⚠️ Poor user experience
 
 **Alternative - Use localhost (HTTP works):**
 If you're testing on the same machine, use:
