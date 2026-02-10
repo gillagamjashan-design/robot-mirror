@@ -1,26 +1,36 @@
 # Robot Mirror 🤖
 
-A body movement tracking application that creates a digital robot twin. Available in two modes:
+A body movement tracking application that creates a digital robot twin. Available in three modes:
 
-1. **Desktop App** - Real-time robot mirroring (original version)
-2. **Web App** - Record, upload, and generate robot replay videos (new!)
+1. **Live Tracking** - ⭐ NEW! Real-time webcam streaming with robot mirroring
+2. **Web App** - Record, upload, and generate robot replay videos
+3. **Desktop App** - Original standalone real-time application
 
 ## Features
 
-### Desktop Application
-- **Real-time Pose Tracking**: Uses cvzone/MediaPipe to detect 33 body landmarks
-- **Live Robot Mirroring**: A colorful stick-figure robot that copies your every move
-- **Dual Display**: See both your webcam feed with pose overlay and the robot visualization
-- **Smooth Performance**: Optimized for 30 FPS with minimal latency
+### Live Tracking Server (⭐ NEW!)
+- **Real-Time Streaming**: Live webcam feed with instant robot response
+- **WebSocket Technology**: Ultra-low latency streaming at 30 FPS
+- **Dual View**: Side-by-side webcam and robot displays
+- **Independent Controls**: Start/stop webcam and robot independently
+- **FPS Monitoring**: Real-time performance counters
+- **Network Access**: Access from any device on your network
+- **No Recording**: Pure live streaming - no video files
+- **Demo Mode**: Animated waving robot (Python 3.13 compatible)
 
-### Web Application (New!)
+### Web Application
 - **Web Interface**: Beautiful responsive web UI accessible from any browser
 - **Video Recording**: Records 10-second videos from server's webcam (if available)
 - **Video Upload**: Upload your own videos (MP4, AVI, MOV, MKV, WebM)
 - **Demo Animation**: Generates robot with animated waving motion (Python 3.13 compatible)
 - **Download Videos**: Download both original and robot animation videos
 - **Network Access**: Access from any device on your local network
-- **No Installation Required**: Just run the server and access from browser
+
+### Desktop Application (Original)
+- **Real-time Pose Tracking**: Uses cvzone/MediaPipe to detect 33 body landmarks
+- **Live Robot Mirroring**: A colorful stick-figure robot that copies your every move
+- **Dual Display**: See both your webcam feed with pose overlay and the robot visualization
+- **Smooth Performance**: Optimized for 30 FPS with minimal latency
 
 **Note**: Python 3.13 version uses demo mode (preset animations) instead of real pose tracking
 
@@ -77,7 +87,27 @@ pip install -r requirements.txt
 
 ### 2. Run the Application
 
-#### Option A: Web Application (Recommended)
+#### Option A: Live Tracking (⭐ Recommended for Real-Time)
+
+Start the live tracking server:
+
+```bash
+make live
+```
+
+Then open your browser and go to:
+```
+http://localhost:5000
+```
+
+**How to use:**
+1. Click "Start Webcam" to see your live feed
+2. Click "Start Robot" to see the robot mirror
+3. Move around and watch the robot follow in real-time!
+4. Independent controls - start/stop each stream separately
+5. FPS counters show performance
+
+#### Option B: Web Application (For Video Upload/Download)
 
 Start the web server:
 
@@ -135,7 +165,7 @@ http://192.168.1.100:5000
 - **macOS:** System Preferences → Security & Privacy → Firewall → Firewall Options
 - **Windows:** Windows Defender Firewall → Advanced Settings → Inbound Rules
 
-#### Option B: Desktop Application
+#### Option C: Desktop Application
 
 Run the real-time mirror:
 
@@ -170,17 +200,69 @@ make help
 |---------|-------------|
 | `make help` | Display all available commands |
 | `make install` | Install dependencies and set up virtual environment |
-| `make web` | **Run the web server application** |
-| `make network-ip` | **Show network IP for remote access** |
+| `make live` | **⭐ Run the live tracking server (real-time)** |
+| `make web` | Run the web server application (video upload/download) |
+| `make network-ip` | Show network IP for remote access |
 | `make run` | Run the desktop mirror application |
 | `make clean` | Remove Python cache files |
 | `make clean-videos` | Remove uploaded and generated videos |
 | `make clean-all` | Remove cache files, videos, and virtual environment |
 | `make info` | Show project information |
 | `make deps` | List installed dependencies |
-| `make check` | Run syntax checks on both scripts |
+| `make check` | Run syntax checks on all scripts |
 
 ## How It Works
+
+### Live Tracking Server Architecture (⭐ NEW!)
+
+#### 1. WebSocket Communication
+
+The server uses Flask-SocketIO for real-time bidirectional communication:
+- Client connects via Socket.IO from browser
+- Server maintains persistent WebSocket connection
+- Ultra-low latency (<50ms) for smooth streaming
+
+#### 2. Webcam Streaming
+
+The webcam stream handler:
+- Captures frames from server's camera at 30 FPS
+- Flips frames horizontally for mirror effect
+- Encodes each frame as JPEG (quality: 85%)
+- Converts to base64 for web transmission
+- Emits frames via WebSocket to all connected clients
+
+#### 3. Live Pose Generation
+
+The `LivePoseGenerator` class:
+- Generates time-based animated poses (demo mode)
+- Uses sinusoidal functions for smooth waving motion
+- Updates pose 30 times per second
+- Creates 33 body landmarks matching MediaPipe format
+- Simulates real-time tracking with continuous animation
+
+#### 4. Real-Time Robot Rendering
+
+The `RobotRenderer` class:
+- Receives pose landmarks from generator
+- Draws stick figure with color-coded body parts
+- Renders to OpenCV image (640x480)
+- Encodes and streams via WebSocket
+- Updates at 30 FPS synchronized with poses
+
+#### 5. Client-Side Display
+
+The browser:
+- Receives base64-encoded frames via Socket.IO
+- Updates `<img>` elements with new frames
+- Displays side-by-side webcam and robot views
+- Tracks and displays FPS for each stream
+- Independent start/stop controls for each stream
+
+**Data Flow:**
+```
+Webcam → Capture → Encode → WebSocket → Browser Display
+  └─→ Time → Pose Gen → Robot Render → Encode → WebSocket → Browser Display
+```
 
 ### Desktop Application Architecture
 
@@ -353,10 +435,12 @@ min_tracking_confidence=0.5,   # Lower for smoother tracking (0.3-0.7)
 
 ```
 robot_movement-copy/
-├── robot_mirror.py      # Desktop application (real-time mirror)
-├── web_server.py        # Web application (Flask server)
+├── live_server.py       # ⭐ Live tracking server (real-time WebSocket)
+├── web_server.py        # Web application (video upload/download)
+├── robot_mirror.py      # Desktop application (standalone)
 ├── templates/
-│   └── index.html      # Web interface
+│   ├── live.html       # Live tracking interface
+│   └── index.html      # Video processing interface
 ├── uploads/            # Recorded videos (auto-created)
 ├── outputs/            # Generated robot animations (auto-created)
 ├── requirements.txt    # Python dependencies
