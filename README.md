@@ -11,13 +11,63 @@ A body movement tracking application that creates a digital robot twin. Availabl
 >
 > **Want NO warnings?** Run **`make setup-safe`** to install trusted certificates. See [QUICK_SETUP.md](QUICK_SETUP.md) for details.
 
-1. **Live Tracking** - ⭐ NEW! Real-time webcam streaming with robot mirroring
-2. **Web App** - Record, upload, and generate robot replay videos
-3. **Desktop App** - Original standalone real-time application
+1. **Live Tracking** - ⭐ **RECOMMENDED!** Real-time webcam with AI pose tracking (robot COPIES you!)
+2. **Web App** - Record, upload, and generate robot replay videos (demo mode on Python 3.13)
+3. **Desktop App** - Original standalone application (requires Python 3.11 or earlier)
+
+## Which Mode Should I Use?
+
+| Feature | Live Tracking ⭐ | Web App | Desktop App |
+|---------|----------------|---------|-------------|
+| **Robot copies movements** | ✅ **YES** (real AI) | ⚠️ Demo mode only (Python 3.13) | ⚠️ Python 3.11 only |
+| **Python 3.13 compatible** | ✅ **YES** | ⚠️ Demo mode only | ❌ NO |
+| **Network access** | ✅ YES (HTTPS) | ✅ YES | ❌ Localhost only |
+| **Browser-based** | ✅ YES | ✅ YES | ❌ Desktop app |
+| **Record/download videos** | ❌ NO (live only) | ✅ YES | ❌ NO |
+| **Setup difficulty** | 🟢 Easy | 🟢 Easy | 🟡 Moderate |
+
+**👉 For most users:** Use **Live Tracking** (`make live-https`) for the best real-time experience!
+
+---
+
+## 🚀 Quick Start - Run the Server NOW!
+
+### 1. Install dependencies:
+```bash
+make install
+```
+
+### 2. Run the server:
+
+**Option A: HTTPS (Recommended - works from any device on network):**
+```bash
+make live-https
+```
+Then open: **`https://localhost:5000`**
+
+**Option B: HTTP (Localhost only):**
+```bash
+make live
+```
+Then open: **`http://localhost:5000`**
+
+### 3. Use it!
+- Allow camera access when prompted
+- Click "Start Robot"
+- **Move your body - the robot copies you in real-time!** 🎯
+
+**Note:** You'll see a "Not Secure" warning with HTTPS - this is normal! Just click "Advanced" → "Proceed anyway". See FAQ below for details.
+
+---
 
 ## Features
 
 ### Live Tracking Server (⭐ NEW!)
+- **🎯 REAL POSE TRACKING**: Robot actually COPIES your movements using AI! ✨
+- **Browser-Based AI**: Uses TensorFlow.js MoveNet for pose detection (no Python dependencies!)
+- **17-Point Body Tracking**: Tracks nose, shoulders, elbows, wrists, hips, knees, ankles, and more
+- **Works with Python 3.13**: No MediaPipe compatibility issues
+- **Real-Time Mirroring**: Robot follows your movements instantly at 30 FPS
 - **HTTPS Support**: Full HTTPS with automatic self-signed certificate generation
 - **Network Camera Access**: Camera works from any device on your network (requires HTTPS)
 - **Automatic Camera Access**: Browser requests camera permission on page load - just click "Allow"
@@ -29,7 +79,6 @@ A body movement tracking application that creates a digital robot twin. Availabl
 - **FPS Monitoring**: Real-time performance counters
 - **Network Access**: Access from any device on your network
 - **No Recording**: Pure live streaming - no video files
-- **Demo Mode**: Animated waving robot (Python 3.13 compatible)
 - **Cross-Browser Support**: Works on Chrome, Firefox, Edge, and Safari
 
 ### Web Application
@@ -92,12 +141,27 @@ A body movement tracking application that creates a digital robot twin. Availabl
 - **Webcam (built-in or external)** - Optional for recording
 - Linux, macOS, or Windows
 
-## Important Note: Python 3.13 Demo Mode
+## Important Note: Python 3.13 Compatibility
 
-**This version uses Demo Mode** because:
-- Python 3.13 only has MediaPipe 0.10.30+ (which removed the `solutions` API)
+### Live Tracking Server (⭐ FULLY SUPPORTED on Python 3.13!)
+
+The **Live Tracking Server** now works perfectly on Python 3.13 with **REAL pose tracking**:
+- ✅ **Real pose detection**: Uses TensorFlow.js MoveNet (runs in browser)
+- ✅ **Robot COPIES your movements**: Accurate real-time mirroring
+- ✅ **No MediaPipe dependency**: All AI runs client-side in browser
+- ✅ **17-point body tracking**: Full body pose estimation
+- ✅ **Python 3.13 compatible**: No version conflicts!
+
+**Use:** `make live-https` for the best experience
+
+---
+
+### Desktop/Web Apps (Demo Mode Only on Python 3.13)
+
+The **Desktop Application** and **Web Application** use Demo Mode on Python 3.13:
+- Python 3.13 only has MediaPipe 0.10.30+ (removed `solutions` API)
 - The `cvzone` library requires the old MediaPipe API
-- Therefore, real pose detection is **not possible** on Python 3.13
+- Server-side pose detection not possible on Python 3.13
 
 **In Demo Mode:**
 - ✅ Upload any video
@@ -105,8 +169,9 @@ A body movement tracking application that creates a digital robot twin. Availabl
 - ✅ All features work (upload, process, download)
 - ⚠️ Robot doesn't copy your actual movements (uses preset animation)
 
-**For Real Pose Detection:**
-Use Python 3.11 or earlier with MediaPipe 0.10.5
+**For Real Pose Detection in Desktop/Web Apps:**
+- Use Python 3.11 or earlier with MediaPipe 0.10.5
+- **OR** use the Live Tracking Server instead (works on Python 3.13!)
 
 ## ⚡ SUPER QUICK START (Fix "Connection Not Safe" Warnings)
 
@@ -209,11 +274,16 @@ If you don't install mkcert, the server will use self-signed certificates.
 **How to use:**
 1. Open the page - your browser will automatically request camera permission
 2. Click "Allow" when prompted for camera access
-3. Your live webcam feed appears automatically
-4. Click "Start Robot" to see the animated robot mirror
-5. Move around and watch the robot follow in real-time!
-6. Use Stop/Start buttons to control each stream independently
-7. FPS counters show real-time performance
+3. Your live webcam feed appears automatically (left side)
+4. Click "Start Robot" to launch the AI-powered robot mirror (right side)
+5. **🎯 MOVE YOUR BODY - The robot will COPY your movements in real-time!**
+   - Raise your arms → Robot raises arms
+   - Wave → Robot waves
+   - Bend knees → Robot bends knees
+   - Dance → Robot dances!
+6. TensorFlow.js AI tracks 17 points on your body for accurate mirroring
+7. Use Stop/Start buttons to control each stream independently
+8. FPS counters show real-time performance (should be ~30 FPS)
 
 **Important Notes:**
 - 🔒 **HTTPS is required** for camera access from network devices (not localhost)
@@ -409,20 +479,33 @@ make help
 
 ### Common Commands
 
+#### 🌟 Most Important Commands
+
+| Command | Description |
+|---------|-------------|
+| **`make install`** | **✅ Install dependencies and set up virtual environment** |
+| **`make live-https`** | **⭐ Run live server with HTTPS (robot copies your movements!)** |
+| **`make live`** | **🚀 Run live server with HTTP (localhost only, quick testing)** |
+
+#### 🔒 HTTPS Setup (Optional - eliminates security warnings)
+
+| Command | Description |
+|---------|-------------|
+| `make setup-safe` | 🎯 **ONE-COMMAND setup: Install mkcert + generate trusted certs** |
+| `make install-mkcert` | Install mkcert for trusted certificates |
+| `make setup-ssl` | Generate SSL certificates (tries mkcert first) |
+| `make show-ca` | Show mkcert CA location for mobile device setup |
+
+#### 🛠️ Other Useful Commands
+
 | Command | Description |
 |---------|-------------|
 | `make help` | Display all available commands |
-| `make install` | Install dependencies and set up virtual environment |
-| `make install-mkcert` | **✨ Install mkcert for trusted certificates (NO warnings)** |
-| `make setup-ssl` | Generate SSL certificates (tries mkcert first) |
-| `make show-ca` | Show mkcert CA location for mobile device setup |
-| `make live` | Run the live tracking server (HTTP - localhost only) |
-| `make live-https` | **⭐ Run live server with HTTPS (REQUIRED for network access)** |
 | `make live-port PORT=8080` | Run live server on a specific port (HTTP) |
 | `make live-port-https PORT=8443` | Run live server on a specific port (HTTPS) |
 | `make web` | Run the web server application (video upload/download) |
-| `make network-ip` | Show network IP for remote access |
 | `make run` | Run the desktop mirror application |
+| `make network-ip` | Show network IP for remote access |
 | `make kill-port [PORT=5000]` | Kill process using a port |
 | `make check-port [PORT=5000]` | Check what's using a port |
 | `make clean` | Remove Python cache files |
@@ -436,54 +519,119 @@ make help
 
 ### Live Tracking Server Architecture (⭐ NEW!)
 
-#### 1. WebSocket Communication
+#### 1. Browser-Based AI Pose Detection
+
+The client-side (browser) uses TensorFlow.js for real-time pose tracking:
+- **TensorFlow.js MoveNet**: Runs entirely in the browser (no Python dependencies!)
+- **17-Point Body Tracking**: Detects nose, shoulders, elbows, wrists, hips, knees, ankles
+- **Single Pose Lightning Model**: Optimized for speed and accuracy
+- **Real-Time Processing**: Analyzes each webcam frame at 30 FPS
+- **Confidence Scores**: Each keypoint includes confidence value (0-1)
+
+**How it works:**
+```javascript
+// Initialize TensorFlow.js MoveNet detector
+poseDetector = await poseDetection.createDetector(
+    poseDetection.SupportedModels.MoveNet,
+    { modelType: poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING }
+);
+
+// Detect pose from webcam frame
+const poses = await poseDetector.estimatePoses(webcamVideoElement);
+const landmarks = pose.keypoints.map(kp => [kp.x, kp.y, kp.score]);
+```
+
+#### 2. WebSocket Communication
 
 The server uses Flask-SocketIO for real-time bidirectional communication:
-- Client connects via Socket.IO from browser
-- Server maintains persistent WebSocket connection
-- Ultra-low latency (<50ms) for smooth streaming
+- **Client → Server**: Sends real pose data (landmarks, timestamps)
+- **Server → Client**: Sends webcam frames and robot frames
+- **Ultra-low latency**: <50ms round-trip for smooth mirroring
+- **Persistent connection**: No polling, instant updates
 
-#### 2. Webcam Streaming
+#### 3. Webcam Streaming
 
-The webcam stream handler:
-- Captures frames from server's camera at 30 FPS
-- Flips frames horizontally for mirror effect
-- Encodes each frame as JPEG (quality: 85%)
-- Converts to base64 for web transmission
-- Emits frames via WebSocket to all connected clients
+The webcam stream is captured in the BROWSER (not server):
+- Uses browser's `getUserMedia()` API for webcam access
+- Displays live feed in HTML5 `<video>` element
+- Processes each frame through TensorFlow.js for pose detection
+- Sends detected pose landmarks to server via WebSocket
+- 30 FPS capture rate for smooth real-time tracking
 
-#### 3. Live Pose Generation
+#### 4. Server-Side Pose Reception
 
-The `LivePoseGenerator` class:
-- Generates time-based animated poses (demo mode)
-- Uses sinusoidal functions for smooth waving motion
-- Updates pose 30 times per second
-- Creates 33 body landmarks matching MediaPipe format
-- Simulates real-time tracking with continuous animation
+The server receives and stores real pose data:
+```python
+@socketio.on('pose_data')
+def handle_pose_data(data):
+    global LATEST_POSE
+    LATEST_POSE = data.get('landmarks')  # Store real pose from browser
+```
 
-#### 4. Real-Time Robot Rendering
+#### 5. Real-Time Robot Rendering
 
 The `RobotRenderer` class:
-- Receives pose landmarks from generator
-- Draws stick figure with color-coded body parts
-- Renders to OpenCV image (640x480)
-- Encodes and streams via WebSocket
-- Updates at 30 FPS synchronized with poses
+- Receives REAL pose landmarks from client's TensorFlow.js detection
+- Converts normalized coordinates (0-1) to pixel coordinates (640x480)
+- Draws stick figure with color-coded body parts:
+  - 🔵 Blue torso (shoulders to hips)
+  - 🟢 Green arms (shoulders → elbows → wrists)
+  - 🔴 Red legs (hips → knees → ankles)
+  - 🟠 Orange joints (circles at each keypoint)
+- Encodes as JPEG and streams via WebSocket
+- Updates at 30 FPS synchronized with incoming poses
+- Falls back to demo mode if no real poses received
 
-#### 5. Client-Side Display
+#### 6. Client-Side Display
 
 The browser:
-- Receives base64-encoded frames via Socket.IO
-- Updates `<img>` elements with new frames
-- Displays side-by-side webcam and robot views
-- Tracks and displays FPS for each stream
-- Independent start/stop controls for each stream
+- Displays live webcam feed directly from camera (no round-trip!)
+- Receives robot frames via Socket.IO (base64-encoded)
+- Updates robot `<img>` element with new frames
+- Side-by-side display: YOUR movements (left) vs ROBOT mirror (right)
+- FPS counters for both webcam and robot streams
+- Independent start/stop controls
 
-**Data Flow:**
+**Complete Data Flow:**
 ```
-Webcam → Capture → Encode → WebSocket → Browser Display
-  └─→ Time → Pose Gen → Robot Render → Encode → WebSocket → Browser Display
+┌─────────────────── BROWSER (Client) ───────────────────┐
+│  Webcam → Display (direct)                             │
+│     │                                                   │
+│     └─→ TensorFlow.js MoveNet → Pose Detection         │
+│              │                                          │
+│              └─→ Landmarks (x, y, confidence)          │
+│                        │                                │
+│                        ▼                                │
+│                   WebSocket Emit                        │
+└────────────────────────│────────────────────────────────┘
+                         │ pose_data
+                         ▼
+┌─────────────────── SERVER (Python) ────────────────────┐
+│  WebSocket Receive → Store LATEST_POSE                 │
+│              │                                          │
+│              └─→ RobotRenderer (uses real pose!)       │
+│                        │                                │
+│                        └─→ Render robot frame          │
+│                              │                          │
+│                              └─→ Encode JPEG           │
+│                                    │                    │
+│                                    ▼                    │
+│                              WebSocket Emit             │
+└────────────────────────│───────────────────────────────┘
+                         │ robot_frame
+                         ▼
+┌─────────────────── BROWSER (Client) ───────────────────┐
+│  WebSocket Receive → Display robot image               │
+└─────────────────────────────────────────────────────────┘
 ```
+
+**Key Advantages:**
+- ✅ **Python 3.13 compatible**: No MediaPipe version conflicts
+- ✅ **No server-side AI dependencies**: All AI runs in browser
+- ✅ **Lower server load**: Server only renders, doesn't detect poses
+- ✅ **Cross-platform**: Works on any device with modern browser
+- ✅ **Real-time accuracy**: Direct pose detection from YOUR webcam
+- ✅ **Privacy-friendly**: Pose data (not video) sent to server
 
 ### Desktop Application Architecture
 
@@ -559,15 +707,29 @@ The server provides:
 
 ## Dependencies
 
+### Server-Side (Python)
+
 | Package | Purpose | Used By |
 |---------|---------|---------|
-| `opencv-python` | Webcam capture and video processing | Both apps |
+| `opencv-python` | Webcam capture and video processing | All apps |
 | `pygame` | Graphics rendering and window management | Desktop app |
-| `flask` | Web framework for HTTP server | Web app |
-| `flask-cors` | Cross-origin resource sharing | Web app |
-| `numpy` | Numerical operations | Both apps |
+| `flask` | Web framework for HTTP server | Web apps |
+| `flask-socketio` | WebSocket support for real-time streaming | Live tracking |
+| `flask-cors` | Cross-origin resource sharing | Web apps |
+| `numpy` | Numerical operations | All apps |
 
-**Note**: MediaPipe/cvzone removed due to Python 3.13 incompatibility. Demo mode uses built-in animation generator.
+### Client-Side (Browser) - Live Tracking Only
+
+| Library | Purpose | Loading |
+|---------|---------|---------|
+| `TensorFlow.js` | Machine learning framework for browser | CDN (automatic) |
+| `@tensorflow-models/pose-detection` | Real-time pose detection (MoveNet) | CDN (automatic) |
+| `Socket.IO Client` | WebSocket communication | CDN (automatic) |
+
+**Note**:
+- Live Tracking Server uses **browser-based AI** (TensorFlow.js) - works on Python 3.13!
+- Desktop/Web apps use MediaPipe (Python 3.11 only) or demo mode (Python 3.13)
+- Client-side libraries load automatically from CDN (requires internet for first load)
 
 ## Troubleshooting
 
@@ -819,17 +981,68 @@ lsof -i :5000
 kill -9 <PID>
 ```
 
+### Pose Detection Issues (Live Tracking Server)
+
+**Problem**: Robot doesn't copy my movements / stays in demo mode
+
+**Root Cause**: TensorFlow.js pose detection may not be working in browser
+
+**Solutions**:
+
+**1. Check browser console (F12 → Console tab):**
+   - Look for: `"✓ Pose detection ready! Robot will now COPY YOUR MOVEMENTS!"`
+   - If you see errors about TensorFlow.js, check internet connection
+
+**2. Ensure internet connection:**
+   - TensorFlow.js loads from CDN (requires internet for first load)
+   - After first load, browser caches the libraries
+   - If offline, pose detection won't work
+
+**3. Use a modern browser:**
+   - ✅ Chrome/Edge 90+ (recommended)
+   - ✅ Firefox 88+
+   - ✅ Safari 14+
+   - ⚠️ Older browsers may not support TensorFlow.js
+
+**4. Check webcam positioning:**
+   - Stand 3-6 feet from camera
+   - Ensure good lighting (pose detection needs to see you clearly)
+   - Make sure your full body is visible in frame
+   - Face the camera directly
+
+**5. Verify pose data is being sent:**
+   - Open browser console (F12)
+   - Look for pose_data being emitted
+   - Should see coordinates being logged
+
+**6. Check server console:**
+   - Look for: `"Received pose data with X landmarks"`
+   - If not appearing, WebSocket connection may have issues
+
+**Expected behavior:**
+- ✅ Webcam shows YOUR live feed
+- ✅ Robot copies YOUR exact movements
+- ✅ ~30 FPS on both sides
+- ✅ Real-time response (<100ms latency)
+
+**Fallback - Demo Mode:**
+If pose detection fails, the robot falls back to demo mode (waving animation)
+
+---
+
 ### Performance Issues
 
 **Problem**: Laggy or slow performance
 
 **Solutions**:
-- Reduce model complexity in `robot_mirror.py`:
+- Close other resource-intensive applications
+- Ensure good lighting for better pose detection
+- Try lowering video quality in browser
+- Check FPS counters - should be around 30 FPS
+- For desktop app, reduce model complexity in `robot_mirror.py`:
   ```python
   model_complexity=0  # Use lightweight model
   ```
-- Close other resource-intensive applications
-- Ensure good lighting for better pose detection
 
 ### Display Issues
 
