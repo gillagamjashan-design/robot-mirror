@@ -501,13 +501,26 @@
         setInterval(updateFps, 1000);
 
         // Initialize webcam automatically when page loads
-        window.addEventListener('DOMContentLoaded', () => {
-            console.log('Page loaded, requesting camera access...');
-            // Small delay to ensure Socket.IO is connected
+        // Check if DOM is already loaded (since script is at end of body)
+        console.log('Script loaded, document.readyState:', document.readyState);
+
+        if (document.readyState === 'loading') {
+            // DOM still loading, wait for DOMContentLoaded
+            document.addEventListener('DOMContentLoaded', () => {
+                console.log('DOMContentLoaded event fired');
+                setTimeout(() => {
+                    console.log('Starting automatic camera initialization...');
+                    initializeWebcam();
+                }, 500);
+            });
+        } else {
+            // DOM already loaded (interactive or complete)
+            console.log('DOM already loaded, starting camera initialization immediately');
             setTimeout(() => {
+                console.log('Starting automatic camera initialization...');
                 initializeWebcam();
             }, 500);
-        });
+        }
     </script>
 </body>
 </html>
