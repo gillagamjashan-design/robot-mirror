@@ -235,6 +235,12 @@ def index():
     return render_template('live.html')
 
 
+@app.route('/test')
+def test_camera():
+    """Render camera test page."""
+    return render_template('camera_test.html')
+
+
 @socketio.on('webcam_frame_upload')
 def handle_webcam_frame(data):
     """Receive webcam frame from client browser."""

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Camera Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f0f0f0;
+        }
+        h1 {
+            color: #333;
+        }
+        #status {
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 10px;
+            background: #fff;
+        }
+        video {
+            width: 100%;
+            max-width: 640px;
+            border: 2px solid #333;
+            border-radius: 10px;
+            display: none;
+        }
+        .log {
+            background: #000;
+            color: #0f0;
+            padding: 15px;
+            border-radius: 5px;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+            margin-top: 20px;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            margin: 5px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <h1>🎥 Camera Access Test</h1>
+    <div id="status">Initializing...</div>
+
+    <button onclick="requestCamera()">Request Camera Access</button>
+    <button onclick="clearLogs()">Clear Logs</button>
+
+    <br><br>
+    <video id="video" autoplay playsinline></video>
+
+    <div class="log" id="log"></div>
+
+    <script>
+        const logDiv = document.getElementById('log');
+        const statusDiv = document.getElementById('status');
+        const video = document.getElementById('video');
+
+        function log(message, isError = false) {
+            const timestamp = new Date().toLocaleTimeString();
+            const color = isError ? '#f00' : '#0f0';
+            logDiv.innerHTML += `<div style="color: ${color}">[${timestamp}] ${message}</div>`;
+            logDiv.scrollTop = logDiv.scrollHeight;
+            console.log(message);
+        }
+
+        function clearLogs() {
+            logDiv.innerHTML = '';
+        }
+
+        async function requestCamera() {
+            log('=== REQUESTING CAMERA ACCESS ===');
+            log('URL: ' + window.location.href);
+            log('Protocol: ' + window.location.protocol);
+            log('Hostname: ' + window.location.hostname);
+
+            statusDiv.innerHTML = '⏳ Requesting camera access... Please click "Allow"';
+
+            try {
+                // Check browser support
+                if (!navigator.mediaDevices) {
+                    throw new Error('navigator.mediaDevices not available');
+                }
+                if (!navigator.mediaDevices.getUserMedia) {
+                    throw new Error('getUserMedia not available');
+                }
+                log('✓ Browser supports getUserMedia');
+
+                // Request camera
+                log('Calling getUserMedia()...');
+                log('THIS SHOULD TRIGGER PERMISSION POPUP NOW');
+
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: 640, height: 480 }
+                });
+
+                log('✓✓✓ SUCCESS! Camera access granted!');
+                log('Stream: ' + stream.id);
+                log('Video tracks: ' + stream.getVideoTracks().length);
+
+                // Display video
+                video.srcObject = stream;
+                video.style.display = 'block';
+                statusDiv.innerHTML = '✅ Camera access granted! Video should appear below.';
+                statusDiv.style.background = '#d4edda';
+                statusDiv.style.color = '#155724';
+
+            } catch (error) {
+                log('❌ ERROR: ' + error.name, true);
+                log('❌ Message: ' + error.message, true);
+                log('❌ Full error: ' + JSON.stringify(error, null, 2), true);
+
+                statusDiv.innerHTML = '❌ Error: ' + error.message;
+                statusDiv.style.background = '#f8d7da';
+                statusDiv.style.color = '#721c24';
+            }
+        }
+
+        // Auto-run on page load
+        log('Page loaded, document.readyState: ' + document.readyState);
+        log('Auto-requesting camera in 1 second...');
+
+        setTimeout(() => {
+            log('Auto-request triggered!');
+            requestCamera();
+        }, 1000);
+    </script>
+</body>
+</html>
