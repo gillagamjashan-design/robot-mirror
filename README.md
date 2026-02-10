@@ -2,6 +2,8 @@
 
 A body movement tracking application that creates a digital robot twin. Available in three modes:
 
+> **🔒 SECURITY FIX:** Getting "Connection not safe" warnings? Run **`make setup-safe`** to create trusted certificates with NO browser warnings! See [QUICK_SETUP.md](QUICK_SETUP.md) for details.
+
 1. **Live Tracking** - ⭐ NEW! Real-time webcam streaming with robot mirroring
 2. **Web App** - Record, upload, and generate robot replay videos
 3. **Desktop App** - Original standalone real-time application
@@ -66,6 +68,29 @@ A body movement tracking application that creates a digital robot twin. Availabl
 
 **For Real Pose Detection:**
 Use Python 3.11 or earlier with MediaPipe 0.10.5
+
+## ⚡ SUPER QUICK START (Fix "Connection Not Safe" Warnings)
+
+**Getting security warnings?** Run this ONE command:
+
+```bash
+make setup-safe
+```
+
+This automatically:
+- ✅ Installs mkcert
+- ✅ Creates trusted certificates
+- ✅ Eliminates ALL browser warnings
+- ✅ Makes your connection 100% safe
+
+**Then start the server:**
+```bash
+make live-https
+```
+
+**Open:** `https://localhost:5000` - **NO warnings!** 🔒✅
+
+---
 
 ## Quick Start
 
