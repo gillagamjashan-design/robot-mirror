@@ -315,6 +315,15 @@
             try {
                 console.log('Loading pose detection model...');
 
+                // CRITICAL: Wait for TensorFlow.js to be fully ready
+                console.log('Waiting for TensorFlow.js to initialize...');
+                await tf.ready();
+                console.log('✓ TensorFlow.js ready!');
+
+                // Set backend explicitly to avoid WebGPU issues
+                await tf.setBackend('webgl');
+                console.log('✓ Using WebGL backend');
+
                 // Create detector using MoveNet (fast and accurate)
                 const detectorConfig = {
                     modelType: poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING
@@ -325,15 +334,18 @@
                     detectorConfig
                 );
 
-                console.log('✓ Pose detection ready! Robot will now COPY YOUR MOVEMENTS!');
+                console.log('✓✓✓ Pose detection ready! Robot will now COPY YOUR MOVEMENTS! ✓✓✓');
 
                 // Update status to show real tracking is active
-                document.getElementById('status').innerHTML += '<br><strong style="color: #28a745;">🎯 REAL POSE TRACKING ACTIVE - Robot will copy your LIVE movements!</strong>';
+                document.getElementById('status').innerHTML += '<br><strong style="color: #28a745; font-size: 1.2em;">🎯 REAL POSE TRACKING ACTIVE - Robot will copy your LIVE movements!</strong>';
 
             } catch (error) {
-                console.error('Failed to initialize pose detection:', error);
+                console.error('❌ Failed to initialize pose detection:', error);
                 console.log('⚠️ Falling back to demo mode');
                 poseDetectionEnabled = false;
+
+                // Show error to user
+                document.getElementById('status').innerHTML += '<br><strong style="color: #dc3545;">⚠️ Pose detection failed - using demo mode</strong>';
             }
         }
 
