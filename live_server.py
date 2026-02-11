@@ -269,7 +269,7 @@ class RobotRenderer:
         return (x_pos, y_pos)
 
     def render_frame(self, landmarks) -> np.ndarray:
-        """Render a single robot frame."""
+        """Render a single robot frame with robot-like appearance."""
         frame = np.zeros((self.height, self.width, 3), dtype=np.uint8)
 
         if not landmarks or len(landmarks) == 0:
@@ -277,19 +277,94 @@ class RobotRenderer:
                        cv2.FONT_HERSHEY_SIMPLEX, 1, self.white, 2)
             return frame
 
-        # Draw connections
+        # Draw connections (body segments as thick lines)
         for start_idx, end_idx, color, thickness in self.connections:
             if start_idx < len(landmarks) and end_idx < len(landmarks):
                 start_pos = self.get_position(landmarks[start_idx])
                 end_pos = self.get_position(landmarks[end_idx])
-                cv2.line(frame, start_pos, end_pos, color, thickness)
+                # Make body parts thicker and more robot-like
+                cv2.line(frame, start_pos, end_pos, color, thickness + 4)
+                # Add outline for 3D effect
+                cv2.line(frame, start_pos, end_pos, self.white, 2)
 
-        # Draw joints
+        # Draw robot head with face
+        if self.Landmark.NOSE < len(landmarks):
+            nose_pos = self.get_position(landmarks[self.Landmark.NOSE])
+            head_center_x, head_center_y = nose_pos
+
+            # Head (larger rectangle)
+            head_size = 60
+            head_top_left = (head_center_x - head_size//2, head_center_y - head_size//2 - 20)
+            head_bottom_right = (head_center_x + head_size//2, head_center_y + head_size//2 - 20)
+
+            # Draw head with metallic look
+            cv2.rectangle(frame, head_top_left, head_bottom_right, (180, 180, 180), -1)
+            cv2.rectangle(frame, head_top_left, head_bottom_right, self.white, 3)
+
+            # Robot antenna
+            antenna_start = (head_center_x, head_top_left[1])
+            antenna_end = (head_center_x, head_top_left[1] - 20)
+            cv2.line(frame, antenna_start, antenna_end, self.orange, 3)
+            cv2.circle(frame, antenna_end, 6, self.red, -1)
+
+            # Robot eyes (LED-style)
+            eye_y = head_center_y - 25
+            left_eye_pos = (head_center_x - 15, eye_y)
+            right_eye_pos = (head_center_x + 15, eye_y)
+
+            # Outer eye circles (white)
+            cv2.circle(frame, left_eye_pos, 10, self.white, -1)
+            cv2.circle(frame, right_eye_pos, 10, self.white, -1)
+
+            # Inner eye circles (glowing cyan)
+            cv2.circle(frame, left_eye_pos, 7, (255, 255, 0), -1)  # Cyan
+            cv2.circle(frame, right_eye_pos, 7, (255, 255, 0), -1)
+
+            # Eye pupils
+            cv2.circle(frame, left_eye_pos, 3, self.black, -1)
+            cv2.circle(frame, right_eye_pos, 3, self.black, -1)
+
+            # Robot mouth (LED display style)
+            mouth_y = head_center_y - 5
+            mouth_left = head_center_x - 20
+            mouth_right = head_center_x + 20
+            cv2.line(frame, (mouth_left, mouth_y), (mouth_right, mouth_y), (0, 200, 0), 4)
+            # Smile curve
+            cv2.ellipse(frame, (head_center_x, mouth_y - 5), (20, 10), 0, 0, 180, (0, 200, 0), 3)
+
+        # Draw mechanical joints (larger circles with details)
         for joint_idx in self.joints:
             if joint_idx < len(landmarks):
                 pos = self.get_position(landmarks[joint_idx])
-                cv2.circle(frame, pos, 8, self.white, -1)
-                cv2.circle(frame, pos, 6, self.orange, -1)
+                # Outer joint (metallic)
+                cv2.circle(frame, pos, 12, (200, 200, 200), -1)
+                # Inner joint (darker)
+                cv2.circle(frame, pos, 10, (100, 100, 100), -1)
+                # Center bolt
+                cv2.circle(frame, pos, 4, self.orange, -1)
+                cv2.circle(frame, pos, 2, self.black, -1)
+
+        # Draw hand/feet rectangles
+        for hand_idx in [self.Landmark.LEFT_WRIST, self.Landmark.RIGHT_WRIST]:
+            if hand_idx < len(landmarks):
+                pos = self.get_position(landmarks[hand_idx])
+                # Robot hands (rectangles)
+                hand_size = 15
+                top_left = (pos[0] - hand_size//2, pos[1] - hand_size//2)
+                bottom_right = (pos[0] + hand_size//2, pos[1] + hand_size//2)
+                cv2.rectangle(frame, top_left, bottom_right, self.green, -1)
+                cv2.rectangle(frame, top_left, bottom_right, self.white, 2)
+
+        for foot_idx in [self.Landmark.LEFT_ANKLE, self.Landmark.RIGHT_ANKLE]:
+            if foot_idx < len(landmarks):
+                pos = self.get_position(landmarks[foot_idx])
+                # Robot feet (rectangles)
+                foot_width = 20
+                foot_height = 12
+                top_left = (pos[0] - foot_width//2, pos[1] - foot_height//2)
+                bottom_right = (pos[0] + foot_width//2, pos[1] + foot_height//2)
+                cv2.rectangle(frame, top_left, bottom_right, self.red, -1)
+                cv2.rectangle(frame, top_left, bottom_right, self.white, 2)
 
         return frame
 
