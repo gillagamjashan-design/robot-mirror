@@ -268,24 +268,95 @@ class RobotRenderer:
 
         return (x_pos, y_pos)
 
+    def draw_robot_limb(self, frame, start_pos, end_pos, color, width=25):
+        """Draw a robot limb as a rounded rectangle."""
+        # Calculate angle and length
+        dx = end_pos[0] - start_pos[0]
+        dy = end_pos[1] - start_pos[1]
+        angle = np.arctan2(dy, dx)
+        length = int(np.sqrt(dx*dx + dy*dy))
+
+        if length < 5:
+            return
+
+        # Create rectangle points
+        half_width = width // 2
+        cos_a = np.cos(angle)
+        sin_a = np.sin(angle)
+
+        # Four corners of the rectangle
+        p1 = (int(start_pos[0] - half_width * sin_a), int(start_pos[1] + half_width * cos_a))
+        p2 = (int(start_pos[0] + half_width * sin_a), int(start_pos[1] - half_width * cos_a))
+        p3 = (int(end_pos[0] + half_width * sin_a), int(end_pos[1] - half_width * cos_a))
+        p4 = (int(end_pos[0] - half_width * sin_a), int(end_pos[1] + half_width * cos_a))
+
+        points = np.array([p1, p2, p3, p4], np.int32)
+
+        # Draw filled limb
+        cv2.fillPoly(frame, [points], color)
+        # Draw outline
+        cv2.polylines(frame, [points], True, self.white, 2)
+
     def render_frame(self, landmarks) -> np.ndarray:
         """Render a single robot frame with robot-like appearance."""
         frame = np.zeros((self.height, self.width, 3), dtype=np.uint8)
 
         if not landmarks or len(landmarks) == 0:
-            cv2.putText(frame, "Initializing...", (200, 240),
-                       cv2.FONT_HERSHEY_SIMPLEX, 1, self.white, 2)
+            # Show waiting message
+            cv2.putText(frame, "Waiting for human...", (150, 240),
+                       cv2.FONT_HERSHEY_SIMPLEX, 1.2, self.white, 3)
+            cv2.putText(frame, "Stand in front of camera", (120, 280),
+                       cv2.FONT_HERSHEY_SIMPLEX, 0.8, (100, 100, 255), 2)
             return frame
 
-        # Draw connections (body segments as thick lines)
-        for start_idx, end_idx, color, thickness in self.connections:
+        # Draw torso (chest rectangle)
+        if (self.Landmark.LEFT_SHOULDER < len(landmarks) and
+            self.Landmark.RIGHT_SHOULDER < len(landmarks) and
+            self.Landmark.LEFT_HIP < len(landmarks) and
+            self.Landmark.RIGHT_HIP < len(landmarks)):
+
+            left_shoulder = self.get_position(landmarks[self.Landmark.LEFT_SHOULDER])
+            right_shoulder = self.get_position(landmarks[self.Landmark.RIGHT_SHOULDER])
+            left_hip = self.get_position(landmarks[self.Landmark.LEFT_HIP])
+            right_hip = self.get_position(landmarks[self.Landmark.RIGHT_HIP])
+
+            # Draw torso as rounded rectangle
+            torso_points = np.array([left_shoulder, right_shoulder, right_hip, left_hip], np.int32)
+            cv2.fillPoly(frame, [torso_points], self.blue)
+            cv2.polylines(frame, [torso_points], True, self.white, 3)
+
+            # Add chest detail (center line)
+            chest_top = ((left_shoulder[0] + right_shoulder[0])//2, (left_shoulder[1] + right_shoulder[1])//2)
+            chest_bottom = ((left_hip[0] + right_hip[0])//2, (left_hip[1] + right_hip[1])//2)
+            cv2.line(frame, chest_top, chest_bottom, (200, 200, 200), 2)
+
+        # Draw arms (upper and lower)
+        arm_connections = [
+            (self.Landmark.LEFT_SHOULDER, self.Landmark.LEFT_ELBOW, self.green, 22),
+            (self.Landmark.LEFT_ELBOW, self.Landmark.LEFT_WRIST, self.green, 18),
+            (self.Landmark.RIGHT_SHOULDER, self.Landmark.RIGHT_ELBOW, self.green, 22),
+            (self.Landmark.RIGHT_ELBOW, self.Landmark.RIGHT_WRIST, self.green, 18),
+        ]
+
+        for start_idx, end_idx, color, width in arm_connections:
             if start_idx < len(landmarks) and end_idx < len(landmarks):
                 start_pos = self.get_position(landmarks[start_idx])
                 end_pos = self.get_position(landmarks[end_idx])
-                # Make body parts thicker and more robot-like
-                cv2.line(frame, start_pos, end_pos, color, thickness + 4)
-                # Add outline for 3D effect
-                cv2.line(frame, start_pos, end_pos, self.white, 2)
+                self.draw_robot_limb(frame, start_pos, end_pos, color, width)
+
+        # Draw legs (upper and lower)
+        leg_connections = [
+            (self.Landmark.LEFT_HIP, self.Landmark.LEFT_KNEE, self.red, 24),
+            (self.Landmark.LEFT_KNEE, self.Landmark.LEFT_ANKLE, self.red, 20),
+            (self.Landmark.RIGHT_HIP, self.Landmark.RIGHT_KNEE, self.red, 24),
+            (self.Landmark.RIGHT_KNEE, self.Landmark.RIGHT_ANKLE, self.red, 20),
+        ]
+
+        for start_idx, end_idx, color, width in leg_connections:
+            if start_idx < len(landmarks) and end_idx < len(landmarks):
+                start_pos = self.get_position(landmarks[start_idx])
+                end_pos = self.get_position(landmarks[end_idx])
+                self.draw_robot_limb(frame, start_pos, end_pos, color, width)
 
         # Draw robot head with face
         if self.Landmark.NOSE < len(landmarks):
@@ -471,18 +542,39 @@ def handle_check_camera():
 
 @socketio.on('pose_data')
 def handle_pose_data(data):
-    """Receive real pose data from client."""
+    """Receive real pose data from client - ONLY accepts human poses."""
     global LATEST_POSE
     landmarks = data.get('landmarks')
-    if landmarks and len(landmarks) > 0:
+
+    if not landmarks or len(landmarks) == 0:
+        LATEST_POSE = None
+        return
+
+    # Check confidence scores - only accept if human is clearly detected
+    # landmarks format: [id, x, y, confidence]
+    confidence_scores = [lm[3] for lm in landmarks if len(lm) > 3]
+
+    if not confidence_scores:
+        LATEST_POSE = None
+        return
+
+    # Calculate average confidence
+    avg_confidence = sum(confidence_scores) / len(confidence_scores)
+
+    # Only accept pose if average confidence is high (human clearly detected)
+    MIN_CONFIDENCE = 0.3  # Threshold for human detection
+    if avg_confidence >= MIN_CONFIDENCE:
         LATEST_POSE = landmarks
         # Debug: Uncomment to see pose updates
-        print(f"📡 Received LIVE pose data: {len(LATEST_POSE)} landmarks [timestamp: {data.get('timestamp', 'N/A')}]")
+        # print(f"📡 Human detected! Confidence: {avg_confidence:.2f}")
+    else:
+        LATEST_POSE = None
+        # print(f"⚠️ Low confidence ({avg_confidence:.2f}) - ignoring")
 
 
 @socketio.on('start_robot')
 def handle_start_robot():
-    """Start robot mirroring with REAL POSE TRACKING."""
+    """Start robot mirroring - ONLY follows HUMAN movements."""
     global ROBOT_ACTIVE, LATEST_POSE
     ROBOT_ACTIVE = True
 
@@ -490,29 +582,43 @@ def handle_start_robot():
     LATEST_POSE = None
     print("🔄 Cleared old pose data - waiting for LIVE poses from webcam...")
 
-    pose_gen = LivePoseGenerator()  # Fallback for demo mode
     renderer = RobotRenderer()
+    last_pose = None  # Track previous pose to detect movement
+    no_human_frames = 0  # Count frames without human detection
+    human_detected = False
 
-    using_real_pose = False  # Track if we've switched to real poses
-
-    print("Robot streaming started (REAL POSE TRACKING MODE)")
-    print("Waiting for pose data from client...")
+    print("🤖 Robot started - HUMAN DETECTION MODE")
+    print("👤 Waiting for human to appear in camera...")
 
     while ROBOT_ACTIVE:
-        # Use real pose data if available, otherwise use demo
+        # Only render if we have REAL pose data from a HUMAN
         if LATEST_POSE and len(LATEST_POSE) > 0:
-            pose = LATEST_POSE
-            if not using_real_pose:
-                print("✓✓✓ REAL POSE DATA RECEIVED - Robot now copying YOUR movements! ✓✓✓")
-                using_real_pose = True
-        else:
-            # Fallback to demo if no pose data yet
-            pose = pose_gen.generate_pose()
-            if using_real_pose:
-                print("⚠ Lost pose data - falling back to demo mode")
-                using_real_pose = False
+            # Human detected!
+            if not human_detected:
+                print("✓✓✓ HUMAN DETECTED - Robot now copying YOUR movements! ✓✓✓")
+                human_detected = True
 
-        # Render robot
+            pose = LATEST_POSE
+            last_pose = pose
+            no_human_frames = 0
+
+        else:
+            # No human detected
+            if human_detected:
+                no_human_frames += 1
+
+                # If human lost for more than 1 second, show waiting message
+                if no_human_frames > FPS:
+                    print("⚠️ Human lost - Robot waiting...")
+                    human_detected = False
+                    pose = None
+                else:
+                    # Keep showing last pose for smooth transition
+                    pose = last_pose
+            else:
+                pose = None
+
+        # Render robot (will show "waiting" message if no pose)
         robot_frame = renderer.render_frame(pose)
 
         # Convert to base64 and send
@@ -522,7 +628,7 @@ def handle_start_robot():
         # Control frame rate
         socketio.sleep(1 / FPS)
 
-    print("Robot streaming stopped")
+    print("🤖 Robot stopped")
 
 
 @socketio.on('stop_robot')
