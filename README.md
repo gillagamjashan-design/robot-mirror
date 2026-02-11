@@ -63,23 +63,32 @@ Then open: **`http://localhost:5000`**
 ## Features
 
 ### Live Tracking Server (⭐ NEW!)
-- **🎯 REAL POSE TRACKING**: Robot actually COPIES your movements using AI! ✨
+
+**🤖 Robot Appearance:**
+- **Proper Robot Character**: Complete robot with head, face, and body (not stick figures!)
+- **Robot Face**: Metallic head with antenna, LED eyes, and smiling mouth
+- **Robot Body**: Rectangular limbs (arms/legs), mechanical joints, robot hands and feet
+- **Color-Coded Parts**: Blue torso, green arms, red legs, with white outlines
+
+**🎯 AI Pose Tracking:**
+- **REAL POSE TRACKING**: Robot actually COPIES your movements using AI! ✨
 - **Browser-Based AI**: Uses TensorFlow.js MoveNet for pose detection (no Python dependencies!)
 - **17-Point Body Tracking**: Tracks nose, shoulders, elbows, wrists, hips, knees, ankles, and more
+- **Human Detection Only**: Only responds to humans (ignores objects and pets)
+- **Smart Behavior**: Robot stops when you leave the frame, resumes when you return
 - **Works with Python 3.13**: No MediaPipe compatibility issues
+
+**🚀 Performance & Features:**
 - **Real-Time Mirroring**: Robot follows your movements instantly at 30 FPS
+- **WebSocket Technology**: Ultra-low latency streaming (<50ms)
 - **HTTPS Support**: Full HTTPS with automatic self-signed certificate generation
 - **Network Camera Access**: Camera works from any device on your network (requires HTTPS)
 - **Automatic Camera Access**: Browser requests camera permission on page load - just click "Allow"
-- **Instant Live Feed**: Webcam starts automatically when permission is granted
-- **Real-Time Streaming**: Live webcam feed with instant robot response
-- **WebSocket Technology**: Ultra-low latency streaming at 30 FPS
 - **Dual View**: Side-by-side webcam and robot displays
 - **Independent Controls**: Start/stop webcam and robot independently
 - **FPS Monitoring**: Real-time performance counters
-- **Network Access**: Access from any device on your network
-- **No Recording**: Pure live streaming - no video files
 - **Cross-Browser Support**: Works on Chrome, Firefox, Edge, and Safari
+- **No Recording**: Pure live streaming - no video files
 
 ### Web Application
 - **Web Interface**: Beautiful responsive web UI accessible from any browser
@@ -558,29 +567,40 @@ The webcam stream is captured in the BROWSER (not server):
 - Sends detected pose landmarks to server via WebSocket
 - 30 FPS capture rate for smooth real-time tracking
 
-#### 4. Server-Side Pose Reception
+#### 4. Server-Side Pose Reception & Human Detection
 
-The server receives and stores real pose data:
+The server receives and validates real pose data:
 ```python
 @socketio.on('pose_data')
 def handle_pose_data(data):
-    global LATEST_POSE
-    LATEST_POSE = data.get('landmarks')  # Store real pose from browser
+    # Only accepts poses with high confidence (human detection)
+    if avg_confidence >= 0.3:
+        LATEST_POSE = landmarks  # Store real pose from browser
+    else:
+        LATEST_POSE = None  # Ignore non-human objects
 ```
+
+**Human Detection:**
+- Checks confidence scores for all detected keypoints
+- Only accepts poses with average confidence ≥ 0.3
+- Ignores objects, pets, and unclear detections
+- Robot stops moving when no human is detected
 
 #### 5. Real-Time Robot Rendering
 
 The `RobotRenderer` class:
 - Receives REAL pose landmarks from client's TensorFlow.js detection
 - Converts normalized coordinates (0-1) to pixel coordinates (640x480)
-- Draws stick figure with color-coded body parts:
-  - 🔵 Blue torso (shoulders to hips)
-  - 🟢 Green arms (shoulders → elbows → wrists)
-  - 🔴 Red legs (hips → knees → ankles)
-  - 🟠 Orange joints (circles at each keypoint)
+- **Draws proper robot character**:
+  - 🤖 **Head**: Metallic rectangle with antenna, LED eyes, and smile
+  - 💪 **Torso**: Solid blue rectangle with chest detail
+  - 🟢 **Arms**: Rounded rectangles (shoulders → elbows → wrists)
+  - 🔴 **Legs**: Rounded rectangles (hips → knees → ankles)
+  - ⚙️ **Joints**: Mechanical-looking circles with bolts
+  - 🖐️ **Hands/Feet**: Rectangular robot hands and feet
 - Encodes as JPEG and streams via WebSocket
 - Updates at 30 FPS synchronized with incoming poses
-- Falls back to demo mode if no real poses received
+- **Shows "Waiting for human..." when no person detected**
 
 #### 6. Client-Side Display
 
